@@ -8,13 +8,13 @@ Vendor catalog + request/offer web app (HomePro ⇄ Vendor), same theme as BKK-Y
 Without the backend the app still works (Excel reading, compare, export; data kept in each browser).
 
 ## Deploy the backend (browser only, no install)
-1. Cloudflare dashboard → **Storage & Databases → D1 → Create** database `chn-link`. Open it → **Console** → paste `worker/schema.sql` → Run.
-2. **Workers & Pages → Create → Worker** (name `chn-link-api`) → Deploy → **Edit code** → paste all of `worker/worker.js` → Deploy.
-3. Worker → **Settings → Bindings → Add → D1 database**: variable name `DB`, choose `chn-link`.
+1. Cloudflare dashboard → **Storage & Databases → D1 → Create** database `bkk-chin-link`. Open it → **Console** → paste `worker/schema.sql` → Run.
+2. **Workers & Pages → Create → Worker** (name `bkk-chin-link`) → Deploy → **Edit code** → paste all of `worker/worker.js` → Deploy.
+3. Worker → **Settings → Bindings → Add → D1 database**: variable name `DB`, choose `bkk-chin-link`.
 4. Worker → **Settings → Variables and Secrets** add:
    - `TEAM_KEY` (secret) – any password; everyone on the team types the same one
    - `GEMINI_API_KEY` (secret) – from https://aistudio.google.com/apikey
    - `ALLOW_ORIGIN` (text, optional) – `https://nickiebkk-byte.github.io`
-5. Open the web app → ⚙ → **Connect backend**: paste the Worker URL (`https://chn-link-api.<account>.workers.dev`) and the team key → Save & reload. Do this once per device.
+5. Open the web app → ⚙ → **Connect backend**: paste the Worker URL (`https://bkk-chin-link.<account>.workers.dev`) and the team key → Save & reload. Do this once per device.
 
 Status 🟢 in ⚙ means shared data and AI reading are on.
