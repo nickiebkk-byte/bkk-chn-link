@@ -1,0 +1,14 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "bkk-chin-link",
+  "main": "worker/worker.js",
+  "compatibility_date": "2025-01-01",
+  "workers_dev": true,
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "bkk-chin-link",
+      "database_id": "f0dd6ba5-3d26-4793-81ff-ade94dfddbe5"
+    }
+  ]
+}
