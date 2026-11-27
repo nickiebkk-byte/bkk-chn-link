@@ -2,15 +2,19 @@
 
 Vendor catalog + request/offer web app (HomePro ⇄ Vendor), same theme as BKK-YIWU LINK.
 
-Single file app: `index.html` (JSZip + pdf.js inlined, no build step, no install).
+- `index.html` – the whole app (JSZip + pdf.js inlined, no build). Hosted on GitHub Pages.
+- `worker/` – optional backend: Cloudflare Worker + D1 (shared data) + Gemini (AI reading of PDF/PPT/images).
 
-## Deploy on GitHub Pages (browser only)
-1. Create a new repo `-bkk-chn-link-` on GitHub.
-2. Upload `index.html`, `.nojekyll`, `README.md` (Add file → Upload files → Commit).
-3. Settings → Pages → Source: `Deploy from a branch` → `main` / `(root)` → Save.
-4. Open `https://<username>.github.io/-bkk-chn-link-/`.
+Without the backend the app still works (Excel reading, compare, export; data kept in each browser).
 
-## Notes
-- Excel reading, compare, export work offline in the browser.
-- Requests/offers are saved in each device's localStorage (not shared between devices).
-- Real AI reading (PDF/PPT/images) and shared data need a backend (Cloudflare Worker + D1 + Gemini, as in BKK-YIWU LINK) – not included yet.
+## Deploy the backend (browser only, no install)
+1. Cloudflare dashboard → **Storage & Databases → D1 → Create** database `chn-link`. Open it → **Console** → paste `worker/schema.sql` → Run.
+2. **Workers & Pages → Create → Worker** (name `chn-link-api`) → Deploy → **Edit code** → paste all of `worker/worker.js` → Deploy.
+3. Worker → **Settings → Bindings → Add → D1 database**: variable name `DB`, choose `chn-link`.
+4. Worker → **Settings → Variables and Secrets** add:
+   - `TEAM_KEY` (secret) – any password; everyone on the team types the same one
+   - `GEMINI_API_KEY` (secret) – from https://aistudio.google.com/apikey
+   - `ALLOW_ORIGIN` (text, optional) – `https://nickiebkk-byte.github.io`
+5. Open the web app → ⚙ → **Connect backend**: paste the Worker URL (`https://chn-link-api.<account>.workers.dev`) and the team key → Save & reload. Do this once per device.
+
+Status 🟢 in ⚙ means shared data and AI reading are on.

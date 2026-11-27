@@ -230,12 +230,29 @@ Object.assign(X.zh,{cmp:"对比",cmpNeed:"请至少选择 2 个型号",cmpBack:"
 Object.assign(X.en,{cmp:"Compare",cmpNeed:"Select at least 2 models",cmpBack:"Back to selection",cmpBest:"Best",cmpPcs:"Pcs/ctn",cmpMat:"Material",cmpVend:"Vendor",cmpMoqW:"Target MOQ"});
 Object.assign(X.th,{srchTab:"ค้นหาสินค้า"});Object.assign(X.zh,{srchTab:"搜索产品"});Object.assign(X.en,{srchTab:"Search products"});
 Object.assign(X.th,{chooseMenu:"เลือกเมนู"});Object.assign(X.zh,{chooseMenu:"选择菜单"});Object.assign(X.en,{chooseMenu:"Choose a menu"});
+Object.assign(X.th,{beTitle:"เชื่อมระบบหลังบ้าน",beUrl:"Backend URL (Cloudflare Worker)",beKey:"รหัสทีม (Team key)",beSave:"บันทึกและโหลดใหม่",beOn:"เชื่อมต่อแล้ว — แชร์ข้อมูลและ AI อ่านไฟล์ทำงาน",beOff:"ยังไม่เชื่อมต่อ — ข้อมูลเก็บในเครื่องนี้"});
+Object.assign(X.zh,{beTitle:"连接后端",beUrl:"后端地址 (Cloudflare Worker)",beKey:"团队密钥",beSave:"保存并重新加载",beOn:"已连接 — 数据共享与 AI 读取可用",beOff:"未连接 — 数据仅保存在本机"});
+Object.assign(X.en,{beTitle:"Connect backend",beUrl:"Backend URL (Cloudflare Worker)",beKey:"Team key",beSave:"Save & reload",beOn:"Connected — shared data and AI reading enabled",beOff:"Not connected — data stays on this device"});
 for(const l in X){const c=X[l].cleaning;delete X[l].cleaning;Object.assign(T[l],X[l]);T[l].cats.cleaning=c}
 
 let S={lang:"th",tab:"home",role:null,cat:"all",q:"",sort:"new",rates:{CNY:4.9,USD:35},factor:1.2,star:{},open:null,queue:[],review:[],fields:new Set(),vendors:["Gelunduo (Kelso)","Yiwu Vendor A","Yiwu Vendor B"],vendor:"Gelunduo (Kelso)",vfs:new Set(),cats:new Set()};
 try{const s=JSON.parse(localStorage.getItem("bcl")||"{}");if(s.lang)S.lang=s.lang;if(s.star)S.star=s.star}catch(e){}
 const save=()=>{try{localStorage.setItem("bcl",JSON.stringify({lang:S.lang,star:S.star}))}catch(e){}};
 
+/* ===== optional backend (Cloudflare Worker) shim: gives db + sample when not inside Claude ===== */
+(function(){
+  let c=null;try{c=JSON.parse(localStorage.getItem("chn_api")||"null")}catch(_){}
+  if(window.claude||!c||!c.url)return;
+  const base=c.url.replace(/\/+$/,""),H={"content-type":"application/json","x-team-key":c.key||""};
+  const api=(p,o)=>fetch(base+p,Object.assign({headers:H},o)).then(r=>{if(!r.ok)throw new Error("HTTP "+r.status);return r.json()});
+  const db={collection:name=>({onSnapshot:cb=>{let stop=false,last="";const tick=async()=>{try{const r=await api("/api/docs/"+name);const j=JSON.stringify(r.docs);if(j!==last){last=j;cb({docs:r.docs.map(d=>({data:()=>d}))})}}catch(_){}if(!stop)setTimeout(tick,4000)};tick();return()=>{stop=true}}}),
+    doc:path=>({set:async v=>{const q=path.split("/");await api("/api/docs/"+q[0]+"/"+q[1],{method:"PUT",body:JSON.stringify(v)})}})};
+  const b64=b=>new Promise(r=>{const f=new FileReader();f.onload=()=>r(String(f.result).split(",")[1]);f.readAsDataURL(b)});
+  const sample=async()=>({});sample.limits=async()=>({images:true});
+  sample.json=async(prompt,opts)=>{const imgs=[];for(const b of (opts&&opts.images)||[])imgs.push(await b64(b));const r=await api("/api/extract",{method:"POST",body:JSON.stringify({prompt,images:imgs})});return r.result};
+  window.claude={use:async n=>n==="db"?db:n==="sample"?sample:null};
+  window.CHN_BACKEND=true;
+})();
 /* ===== shared DB (requests + vendor offers) ===== */
 let DB=null;
 const clean=o=>JSON.parse(JSON.stringify(o));
@@ -571,6 +588,7 @@ document.addEventListener("click",e=>{
   else if(b.id==="clrBoth"){S.vfs.clear();S.cats.clear();render()}
   else if(b.id==="ofSend"){submitOffer()}
   else if(b.dataset.golink){const [k,id]=b.dataset.golink.split(":");S.exp[(k==="r"?"r":"f")+id]=true;S.tab=k==="r"?"req":"offers";render();scrollTo(0,0)}
+  else if(b.id==="apiSave"){try{localStorage.setItem("chn_api",JSON.stringify({url:($("#apiUrl").value||"").trim(),key:($("#apiKey").value||"").trim()}))}catch(_){}location.reload()}
   else if(b.id==="exX"){exportXlsx().catch(()=>toast(t("exFail")))}
   else if(b.dataset.rowadd){openRowSheet(+b.dataset.rowadd)}
   else if(b.dataset.rownew){openRowSheet(null)}
@@ -894,10 +912,12 @@ function refreshSheetCalc(p){
 }
 function confirmOne(id){const p=P.find(x=>x.id===id);p.ver=true;dbOffer(p);closeSheet()}
 function closeSheet(){S.open=null;$("#bg").classList.remove("show");render()}
+const inClaude=!!window.claude&&!window.CHN_BACKEND;
 function openSettings(){
   S.open=null;
-  $("#sheet").innerHTML=`<h2>⚙ ${t("settings")}</h2><div class="grid2"><label class="f">${t("rate")}<input id="rate" type="number" step="0.01" value="${S.rates.CNY}"></label><label class="f">${t("rateUsd")}<input id="rateUsd" type="number" step="0.01" value="${S.rates.USD}"></label><label class="f" style="grid-column:1/3">${t("factor")}<input id="factor" type="number" step="0.01" value="${S.factor}"></label></div>
+  $("#sheet").innerHTML=`<h2>⚙ ${t("settings")}</h2><div class="grid2"><label class="f">${t("rate")}<input id="rate" type="number" step="0.01" value="${S.rates.CNY}"></label><label class="f" style="grid-column:1/3">${t("factor")}<input id="factor" type="number" step="0.01" value="${S.factor}"></label></div>
   <div class="note" style="margin-top:10px">${t("fxNote")}</div>
+  ${(()=>{let c={};try{c=JSON.parse(localStorage.getItem("chn_api")||"{}")||{}}catch(_){}return inClaude?"":`<h3>☁ ${t("beTitle")}</h3><div class="grid2"><label class="f" style="grid-column:1/3">${t("beUrl")}<input id="apiUrl" placeholder="https://xxx.workers.dev" value="${esc(c.url||"")}"></label><label class="f" style="grid-column:1/3">${t("beKey")}<input id="apiKey" type="password" value="${esc(c.key||"")}"></label></div><div class="btnrow"><button class="btn" id="apiSave">${t("beSave")}</button></div><div class="sm" style="font-size:11px;color:var(--mut)">${window.CHN_BACKEND?"🟢 "+t("beOn"):"⚪ "+t("beOff")}</div>`})()}
   <div class="btnrow"><button class="btn pri" id="closeSheet">${t("close")}</button></div>`;
   $("#bg").classList.add("show");
 }
