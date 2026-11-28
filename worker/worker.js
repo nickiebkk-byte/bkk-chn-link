@@ -55,10 +55,16 @@ export default {
         );
         if (!r.ok) return json({ error: "gemini " + r.status, detail: (await r.text()).slice(0, 300) }, 502);
         const g = await r.json();
-        let txt = ((g.candidates || [])[0]?.content?.parts || []).map((x) => x.text || "").join("");
+        const cand = (g.candidates || [])[0];
+        let txt = ((cand && cand.content && cand.content.parts) || []).filter((x) => !x.thought).map((x) => x.text || "").join("");
         txt = txt.replace(/^```(?:json)?\s*/i, "").replace(/```\s*$/, "").trim();
+        if (!txt) {
+          const why = (g.promptFeedback && g.promptFeedback.blockReason) || (cand && cand.finishReason) || "empty";
+          return json({ error: "gemini empty", detail: String(why) }, 502);
+        }
         let result;
-        try { result = JSON.parse(txt); } catch { result = { products: [] }; }
+        try { result = JSON.parse(txt); } catch { return json({ error: "gemini bad json", detail: txt.slice(0, 200) }, 502); }
+        if (Array.isArray(result)) result = { products: result };
         return json({ result });
       }
       return json({ error: "not found" }, 404);
