@@ -539,7 +539,8 @@ const save=()=>{try{localStorage.setItem("bcl",JSON.stringify({lang:S.lang,star:
   if(window.claude||!c||!c.url)return;
   const base=c.url.replace(/\/+$/,""),H={"content-type":"application/json","x-team-key":c.key||""};
   window.CHN_BASE=base;window.CHN_KEY=c.key||"";
-  const api=(p,o)=>fetch(base+p,Object.assign({headers:H},o)).then(async r=>{if(!r.ok){let d="";try{const j=await r.json();d=(j.detail||j.error||"")+""}catch(_){}throw new Error("HTTP "+r.status+(d?" · "+d.slice(0,160):""))}return r.json()});
+  const net=async(p,o)=>{for(let n=0;;n++){try{return await fetch(base+p,Object.assign({headers:H},o))}catch(e){if(n>=2||!(o&&o.method==="POST"))throw e;await new Promise(r=>setTimeout(r,1500*(n+1)))}}};
+  const api=(p,o)=>net(p,o).then(async r=>{if(!r.ok){let d="";try{const j=await r.json();d=(j.detail||j.error||"")+""}catch(_){}throw new Error("HTTP "+r.status+(d?" · "+d.slice(0,160):""))}return r.json()});
   const db={collection:name=>({onSnapshot:cb=>{let stop=false,since=0,first=true;const m=new Map();const tick=async()=>{try{const r=await api("/api/docs/"+name+"?since="+since);since=r.since||since;if(r.docs.length||first){first=false;r.docs.forEach(d=>m.set(String(d.id),d));cb({docs:[...m.values()].map(d=>({data:()=>d}))})}}catch(_){}if(!stop)setTimeout(tick,4000)};tick();return()=>{stop=true}}}),
     doc:path=>({set:async v=>{const q=path.split("/");await api("/api/docs/"+q[0]+"/"+q[1],{method:"PUT",body:JSON.stringify(v)})}})};
   const b64=b=>new Promise(r=>{const f=new FileReader();f.onload=()=>r(String(f.result).split(",")[1]);f.readAsDataURL(b)});
@@ -1110,7 +1111,8 @@ async function startAI(file){
     q.pct=25;render();
     const imgsOf=u=>u.imgs||(u.img?[u.img]:[]),B=kind==="PPT"?2:3,prods=[];let docV=null;
     for(let i=0;i<units.length;i+=B){
-      const part=units.slice(i,i+B),res=await aiExtract(sample,part.map(u=>u.label+": "+u.text).join("\n"),part.flatMap(imgsOf));
+      const part=units.slice(i,i+B);let res;
+      try{res=await aiExtract(sample,part.map(u=>u.label+": "+u.text).join("\n"),part.flatMap(imgsOf))}catch(e){e.message=(e.message||"")+" ("+part[0].label+(part.length>1?" – "+part[part.length-1].label:"")+")";throw e}
       if(res.vendor&&!docV)docV=String(res.vendor);
       const fl=part.flatMap(imgsOf),tc={};
       for(const p of (res.products||[])){let ix=Math.round(Number(p.page))-1;if(!(ix>=0&&ix<fl.length))ix=fl.length===1?0:-1;
