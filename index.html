@@ -746,7 +746,7 @@ async function startAI(file){
   const vend=S.vendor,q={id:++uid,name:file.name,pct:8,n:0,src:"AI",real:true};S.queue.unshift(q);render();
   try{
     let units,kind;
-    if(/\.pdf$/i.test(file.name)){kind="PDF";units=await pdfUnits(file,24)}
+    if(/\.pdf$/i.test(file.name)){kind="PDF";units=await pdfUnits(file,40)}
     else if(/\.pptx$/i.test(file.name)){kind="PPT";units=await pptxUnits(file)}
     else if(/\.ppt$/i.test(file.name)){throw new Error(t("aiNoPpt"))}
     else{kind="IMG";units=[{label:file.name,text:"",img:await jpegOf(file,1600)}]}
