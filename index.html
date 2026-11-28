@@ -244,7 +244,7 @@ const save=()=>{try{localStorage.setItem("bcl",JSON.stringify({lang:S.lang,star:
   let c=null;try{c=JSON.parse(localStorage.getItem("chn_api")||"null")}catch(_){}
   if(window.claude||!c||!c.url)return;
   const base=c.url.replace(/\/+$/,""),H={"content-type":"application/json","x-team-key":c.key||""};
-  const api=(p,o)=>fetch(base+p,Object.assign({headers:H},o)).then(r=>{if(!r.ok)throw new Error("HTTP "+r.status);return r.json()});
+  const api=(p,o)=>fetch(base+p,Object.assign({headers:H},o)).then(async r=>{if(!r.ok){let d="";try{const j=await r.json();d=(j.detail||j.error||"")+""}catch(_){}throw new Error("HTTP "+r.status+(d?" · "+d.slice(0,160):""))}return r.json()});
   const db={collection:name=>({onSnapshot:cb=>{let stop=false,last="";const tick=async()=>{try{const r=await api("/api/docs/"+name);const j=JSON.stringify(r.docs);if(j!==last){last=j;cb({docs:r.docs.map(d=>({data:()=>d}))})}}catch(_){}if(!stop)setTimeout(tick,4000)};tick();return()=>{stop=true}}}),
     doc:path=>({set:async v=>{const q=path.split("/");await api("/api/docs/"+q[0]+"/"+q[1],{method:"PUT",body:JSON.stringify(v)})}})};
   const b64=b=>new Promise(r=>{const f=new FileReader();f.onload=()=>r(String(f.result).split(",")[1]);f.readAsDataURL(b)});
