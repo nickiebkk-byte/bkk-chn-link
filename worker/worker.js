@@ -16,7 +16,9 @@ async function ensureSchema(env) {
   await env.DB.prepare(
     "CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY, name TEXT NOT NULL, role TEXT NOT NULL, vendor TEXT, key TEXT NOT NULL UNIQUE, active INTEGER NOT NULL DEFAULT 1, created INTEGER NOT NULL)"
   ).run();
-  try { await env.DB.prepare("ALTER TABLE users ADD COLUMN email TEXT").run(); } catch (_) {}
+  for (const c of ["email TEXT", "first_name TEXT", "last_name TEXT", "position TEXT", "status TEXT NOT NULL DEFAULT 'approved'", "ai INTEGER NOT NULL DEFAULT 1"]) {
+    try { await env.DB.prepare("ALTER TABLE users ADD COLUMN " + c).run(); } catch (_) {}
+  }
   ready = true;
 }
 
@@ -74,14 +76,33 @@ export default {
           return json({ key: nu.key });
         }
       }
+      if (new URL(req.url).pathname === "/api/signup" && req.method === "POST") {
+        const b = await req.json();
+        const cl = (v, n) => String(v || "").trim().slice(0, n);
+        const first = cl(b.first, 60), last = cl(b.last, 60), position = cl(b.position, 80);
+        const role = b.role === "vendor" ? "vendor" : "homepro";
+        const vendor = role === "vendor" ? cl(b.vendor, 120) : null;
+        if (!first || !last || !position || (role === "vendor" && !vendor)) return json({ error: "missing fields" }, 400);
+        const n = await env.DB.prepare("SELECT COUNT(*) AS n FROM users WHERE status='pending'").first();
+        if (n && n.n >= 200) return json({ error: "too many pending" }, 429);
+        const u = { id: rnd(9), key: "chn_" + rnd(24) };
+        await env.DB.prepare("INSERT INTO users(id,name,role,vendor,key,active,created,first_name,last_name,position,status,ai) VALUES(?1,?2,?3,?4,?5,0,?6,?7,?8,?9,'pending',0)")
+          .bind(u.id, first + " " + last, role, vendor, u.key, Date.now(), first, last, position).run();
+        return json({ key: u.key });
+      }
       const key = req.headers.get("x-team-key") || "";
       let me = null;
-      if (env.TEAM_KEY && key === env.TEAM_KEY) me = { role: "admin", name: "Admin", vendor: null };
+      if (env.TEAM_KEY && key === env.TEAM_KEY) me = { role: "admin", name: "Admin", vendor: null, ai: true, status: "approved" };
       else if (key) {
-        const u = await env.DB.prepare("SELECT id,name,role,vendor FROM users WHERE key=?1 AND active=1").bind(key).first();
-        if (u) me = { id: u.id, role: u.role, name: u.name, vendor: u.vendor };
+        const u = await env.DB.prepare("SELECT id,name,role,vendor,active,status,ai,position FROM users WHERE key=?1").bind(key).first();
+        if (u) me = { id: u.id, role: u.role, name: u.name, vendor: u.vendor, position: u.position, ai: !!u.ai || u.role === "admin", status: u.status === "approved" && !u.active ? "disabled" : u.status };
       }
       if (!me) return json({ error: "unauthorized" }, 401);
+      if (me.status !== "approved") {
+        const pp = new URL(req.url).pathname;
+        if (pp === "/api/me" && req.method === "GET") return json(me);
+        return json({ error: "not approved", detail: me.status }, 403);
+      }
 
       const url = new URL(req.url);
       const p = url.pathname.replace(/\/+$/, "").split("/").filter(Boolean);
@@ -94,7 +115,7 @@ export default {
       if (p[1] === "users") {
         if (me.role !== "admin") return json({ error: "forbidden" }, 403);
         if (req.method === "GET" && p.length === 2) {
-          const r = await env.DB.prepare("SELECT id,name,role,vendor,key,active,created FROM users ORDER BY created DESC").all();
+          const r = await env.DB.prepare("SELECT id,name,role,vendor,key,active,created,first_name,last_name,position,status,ai FROM users ORDER BY created DESC").all();
           return json({ users: r.results || [] });
         }
         if (req.method === "POST" && p.length === 2) {
@@ -111,7 +132,11 @@ export default {
         }
         if (p.length === 3 && req.method === "PATCH") {
           const b = await req.json();
-          await env.DB.prepare("UPDATE users SET active=?2 WHERE id=?1").bind(p[2], b.active ? 1 : 0).run();
+          if (b.status === "approved" || b.status === "rejected") {
+            await env.DB.prepare("UPDATE users SET status=?2, active=?3, ai=?4 WHERE id=?1").bind(p[2], b.status, b.status === "approved" ? 1 : 0, b.ai ? 1 : 0).run();
+          }
+          if (b.active !== undefined) await env.DB.prepare("UPDATE users SET active=?2 WHERE id=?1").bind(p[2], b.active ? 1 : 0).run();
+          if (b.ai !== undefined && !b.status) await env.DB.prepare("UPDATE users SET ai=?2 WHERE id=?1").bind(p[2], b.ai ? 1 : 0).run();
           return json({ ok: true });
         }
         if (p.length === 3 && req.method === "DELETE") {
@@ -151,6 +176,7 @@ export default {
 
       // ---- AI reading of PDF / PPT / images ----
       if (p[1] === "extract" && req.method === "POST") {
+        if (!me.ai) return json({ error: "ai", detail: "ไม่มีสิทธิ์ใช้ AI — ติดต่อ Admin" }, 403);
         if (!env.GEMINI_API_KEY) return json({ error: "no GEMINI_API_KEY" }, 500);
         const { prompt, images } = await req.json();
         const parts = [{ text: String(prompt || "").slice(0, 12000) }];
