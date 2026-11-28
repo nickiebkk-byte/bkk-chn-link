@@ -16,7 +16,21 @@ async function ensureSchema(env) {
   await env.DB.prepare(
     "CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY, name TEXT NOT NULL, role TEXT NOT NULL, vendor TEXT, key TEXT NOT NULL UNIQUE, active INTEGER NOT NULL DEFAULT 1, created INTEGER NOT NULL)"
   ).run();
+  try { await env.DB.prepare("ALTER TABLE users ADD COLUMN email TEXT").run(); } catch (_) {}
   ready = true;
+}
+
+const b64u = (u8) => btoa(String.fromCharCode(...u8)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+async function verifySso(token, secret) {
+  const [body, sig] = String(token || "").split(".");
+  if (!body || !sig || !secret) return null;
+  const k = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const exp = b64u(new Uint8Array(await crypto.subtle.sign("HMAC", k, new TextEncoder().encode(body))));
+  if (exp !== sig) return null;
+  let d;
+  try { d = JSON.parse(atob(body.replace(/-/g, "+").replace(/_/g, "/"))); } catch { return null; }
+  if (!d || !d.email || !(d.exp > Date.now())) return null;
+  return d;
 }
 
 function rnd(n) {
@@ -38,6 +52,28 @@ export default {
     if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
     try {
       await ensureSchema(env);
+      {
+        // Single sign-on from BKK-YIWU LINK: signed ticket -> personal key
+        const pu = new URL(req.url);
+        if (pu.pathname === "/api/sso" && req.method === "POST") {
+          const d = await verifySso((await req.json()).token, env.SSO_SECRET);
+          if (!d) return json({ error: "bad ticket" }, 401);
+          const role = d.role === "admin" ? "admin" : d.role === "vendor" ? "vendor" : "homepro";
+          const vendor = role === "vendor" ? String(d.vendor || "").slice(0, 120) : null;
+          if (role === "vendor" && !vendor) return json({ error: "vendor missing" }, 400);
+          const email = String(d.email).toLowerCase();
+          let u = await env.DB.prepare("SELECT id,key,active FROM users WHERE email=?1").bind(email).first();
+          if (u && !u.active) return json({ error: "disabled" }, 403);
+          if (u) {
+            await env.DB.prepare("UPDATE users SET name=?2,role=?3,vendor=?4 WHERE id=?1").bind(u.id, String(d.name || email).slice(0, 80), role, vendor).run();
+            return json({ key: u.key });
+          }
+          const nu = { id: rnd(9), key: "chn_" + rnd(24) };
+          await env.DB.prepare("INSERT INTO users(id,name,role,vendor,key,active,created,email) VALUES(?1,?2,?3,?4,?5,1,?6,?7)")
+            .bind(nu.id, String(d.name || email).slice(0, 80), role, vendor, nu.key, Date.now(), email).run();
+          return json({ key: nu.key });
+        }
+      }
       const key = req.headers.get("x-team-key") || "";
       let me = null;
       if (env.TEAM_KEY && key === env.TEAM_KEY) me = { role: "admin", name: "Admin", vendor: null };

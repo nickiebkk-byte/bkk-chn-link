@@ -524,6 +524,10 @@ const save=()=>{try{localStorage.setItem("bcl",JSON.stringify({lang:S.lang,star:
 
 /* ===== optional backend (Cloudflare Worker) shim: gives db + sample when not inside Claude ===== */
 (function(){
+  try{const tk=location.hash.match(/[#&]t=([^&]+)/);
+    if(tk&&/\.workers\.dev$/.test(location.hostname)){const x=new XMLHttpRequest();x.open("POST","/api/sso",false);x.setRequestHeader("content-type","application/json");x.send(JSON.stringify({token:decodeURIComponent(tk[1])}));
+      if(x.status===200){localStorage.setItem("chn_api",JSON.stringify({url:location.origin,key:JSON.parse(x.responseText).key}))}
+      history.replaceState(null,"",location.pathname+location.search)}}catch(_){}
   try{const m=location.hash.match(/[#&]k=([^&]+)/),u=location.hash.match(/[&#]u=([^&]+)/);
     if(m&&u){localStorage.setItem("chn_api",JSON.stringify({url:decodeURIComponent(u[1]),key:decodeURIComponent(m[1])}));history.replaceState(null,"",location.pathname+location.search)}}catch(_){}
   let c=null;try{c=JSON.parse(localStorage.getItem("chn_api")||"null")}catch(_){}
