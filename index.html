@@ -513,6 +513,9 @@ Object.assign(X.th,{delBtn:"ลบ",delSure:"แตะอีกครั้ง�
 Object.assign(X.th,{usTitle:"ผู้ใช้ในทีม (คีย์รายคน)",usName:"ชื่อ",usRole:"บทบาท",usVendor:"ชื่อ Vendor",usAdd:"สร้างคีย์ + ส่งลิงก์",usLink:"ส่งลิงก์",usOff:"ปิด",usOn:"เปิด",usNone:"ยังไม่มีผู้ใช้",usNeed:"กรอกชื่อ (และ Vendor)",usMsg:"แตะลิงก์เพื่อเปิดใช้ BKK CHN LINK",locked:"บัญชีนี้เปลี่ยนบทบาทไม่ได้"});
 Object.assign(X.zh,{usTitle:"团队成员(个人密钥)",usName:"姓名",usRole:"角色",usVendor:"供应商名称",usAdd:"生成密钥并发送链接",usLink:"发送链接",usOff:"停用",usOn:"启用",usNone:"暂无成员",usNeed:"请填写姓名(及供应商)",usMsg:"点击链接即可使用 BKK CHN LINK",locked:"此账号不能切换角色"});
 Object.assign(X.en,{usTitle:"Team members (personal keys)",usName:"Name",usRole:"Role",usVendor:"Vendor name",usAdd:"Create key + send link",usLink:"Send link",usOff:"Disable",usOn:"Enable",usNone:"No members yet",usNeed:"Enter name (and vendor)",usMsg:"Tap the link to open BKK CHN LINK",locked:"This account cannot switch roles"});
+Object.assign(X.th,{lgHint:"เข้าสู่ระบบด้วยคีย์ของคุณ (หรือแตะลิงก์ที่ได้รับ)",lgKey:"คีย์",lgOrLink:"/ วางลิงก์",lgGo:"เข้าสู่ระบบ",lgOut:"ออกจากระบบ",lgBad:"คีย์ไม่ถูกต้องหรือถูกปิดใช้งาน",lgRoles:"บทบาท: Admin · HomePro · Vendor — ระบบกำหนดจากคีย์ของคุณ"});
+Object.assign(X.zh,{lgHint:"请使用您的密钥登录(或点击收到的链接)",lgKey:"密钥",lgOrLink:"/ 粘贴链接",lgGo:"登录",lgOut:"退出登录",lgBad:"密钥无效或已停用",lgRoles:"角色:Admin · HomePro · Vendor — 由您的密钥决定"});
+Object.assign(X.en,{lgHint:"Sign in with your key (or tap the link you received)",lgKey:"Key",lgOrLink:"/ paste link",lgGo:"Sign in",lgOut:"Sign out",lgBad:"Key invalid or disabled",lgRoles:"Roles: Admin · HomePro · Vendor — set by your key"});
 for(const l in X){const c=X[l].cleaning;delete X[l].cleaning;Object.assign(T[l],X[l]);T[l].cats.cleaning=c}
 
 let S={lang:"th",tab:"home",role:null,cat:"all",q:"",sort:"new",rates:{CNY:4.9,USD:35},factor:1.2,star:{},open:null,queue:[],review:[],fields:new Set(),vendors:["Gelunduo (Kelso)","Yiwu Vendor A","Yiwu Vendor B"],vendor:"Gelunduo (Kelso)",vfs:new Set(),cats:new Set()};
@@ -717,10 +720,23 @@ function vShort(){
   return `<div class="stats"><div class="stat"><b>${a.length}</b><span>${t("items")}</span></div><div class="stat"><b class="${gcls(avg)}">${gtxt(avg)}</b><span>${t("avg")}</span></div><div class="stat"><b>฿${money(tot/1000)}k</b><span>MOQ × ${t("landed")}</span></div></div>
   ${a.map(card).join("")}<div class="btnrow"><button class="btn pri" id="copy"><i class=i-note></i> ${t("copy")}</button><button class="btn" data-t="compare"><i class=i-eye></i> ${t("cmp")}</button><button class="btn" id="exX">⬇ ${t("exXlsx")}</button></div>`;
 }
+const needLogin=()=>(!window.claude||window.CHN_BACKEND)&&!window.CHN_ME;
+function vLogin(){
+  let c={};try{c=JSON.parse(localStorage.getItem("chn_api")||"{}")||{}}catch(_){}
+  const url=c.url||localStorage.getItem("chn_url")||"";
+  return `<div class="hero"><div class="logo big">BKK</div><h2>CHN LINK</h2><p>${t("lgHint")}</p></div>
+  <div class="grid2"><label class="f" style="grid-column:1/3">${t("lgKey")}<input id="lgKey" type="password" autocomplete="current-password" placeholder="chn_… ${t("lgOrLink")}"></label>
+  <label class="f" style="grid-column:1/3">${t("beUrl")}<input id="lgUrl" placeholder="https://xxx.workers.dev" value="${esc(url)}"></label></div>
+  ${S.lgErr?`<div class="sm" style="color:#d33;margin:6px 0">${esc(S.lgErr)}</div>`:""}
+  <div class="btnrow"><button class="btn pri" id="lgGo">${t("lgGo")}</button></div>
+  <div class="sm" style="font-size:12px;color:var(--mut);margin-top:8px">${t("lgRoles")}</div>`;
+}
 function vRole(){
+  if(needLogin())return vLogin();
   return `<div class="hero"><div class="logo big">BKK</div><h2>CHN LINK</h2><p>${t("chooseRole")}</p></div>
   <button class="rolecard hp" data-role="homepro"><span class="ri"><i class=i-cart></i></span><div><b>HOMEPRO</b><small>${t("hpDesc")}</small></div><i>›</i></button>
-  <button class="rolecard vd" data-role="vendor"><span class="ri"><i class=i-globe></i></span><div><b>VENDOR</b><small>${t("vdDesc")}</small></div><i>›</i></button>`;
+  <button class="rolecard vd" data-role="vendor"><span class="ri"><i class=i-globe></i></span><div><b>VENDOR</b><small>${t("vdDesc")}</small></div><i>›</i></button>
+  <div class="btnrow" style="margin-top:10px"><button class="btn" id="lgOut">${t("lgOut")}${window.CHN_ME&&window.CHN_ME.name?" · "+esc(window.CHN_ME.name):""}</button></div>`;
 }
 function fxBar(){return `<div class="fxbar"><div class="row"><label style="display:none"></label><label>${t("fxCny")}<input id="fxCny" type="number" inputmode="decimal" step="0.01" value="${S.rates.CNY}"></label><label>${t("fxFee")}<input id="fxFee" type="number" inputmode="decimal" step="0.1" value="${+((S.factor-1)*100).toFixed(2)}"></label></div><small>Landed = FOB (¥) × CNY→฿ × (1 + fee%) · ${t("fxBar")}</small></div>`}
 function navHtml(){
@@ -882,6 +898,11 @@ document.addEventListener("click",e=>{
   else if(b.dataset.selall){const a=filtered(),all=a.every(p=>S.star[p.id]);a.forEach(p=>{all?delete S.star[p.id]:S.star[p.id]=1});save();render()}
   else if(b.dataset.clrsel){S.star={};save();render()}
   else if(b.dataset.role!==undefined){if(window.CHN_ME&&window.CHN_ME.role&&window.CHN_ME.role!=="admin"){toast(t("locked"));return}S.role=b.dataset.role||null;S.tab="home";render();scrollTo(0,0)}
+  else if(b.id==="lgGo"){let k=($("#lgKey").value||"").trim(),u=($("#lgUrl").value||"").trim();
+    const m=k.match(/[#&]k=([^&]+)/),w=k.match(/[&#]u=([^&]+)/);if(m){k=decodeURIComponent(m[1]);if(w)u=decodeURIComponent(w[1])}
+    if(!k||!u){S.lgErr=t("usNeed");render();return}
+    try{localStorage.setItem("chn_api",JSON.stringify({url:u,key:k}))}catch(_){}location.reload()}
+  else if(b.id==="lgOut"){try{const c=JSON.parse(localStorage.getItem("chn_api")||"{}");if(c.url)localStorage.setItem("chn_url",c.url);localStorage.removeItem("chn_api")}catch(_){}location.reload()}
   else if(b.id==="uAdd"){const name=($("#uName").value||"").trim(),role=$("#uRole").value,vendor=($("#uVendor").value||"").trim();
     if(!name||(role==="vendor"&&!vendor)){toast(t("usNeed"));return}
     window.CHN_API("/api/users",{method:"POST",body:JSON.stringify({name,role,vendor})}).then(r=>{$("#uName").value="";usrLoad();usrShare(r.user.key)}).catch(e=>toast(e.message))}
@@ -1244,11 +1265,11 @@ async function usrShare(key){
 }
 async function chnWho(){
   if(!window.CHN_API)return;
-  try{const me=await window.CHN_API("/api/me");window.CHN_ME=me;
+  try{const me=await window.CHN_API("/api/me");window.CHN_ME=me;S.lgErr="";
     if(me.role==="homepro"){S.role="homepro";S.tab="home"}
     else if(me.role==="vendor"&&me.vendor){S.role="vendor";S.vendor=me.vendor;S.vendors=[me.vendor];S.tab="home"}
     render();
-  }catch(e){}
+  }catch(e){S.lgErr=/401/.test(e.message)?t("lgBad"):e.message;try{const c=JSON.parse(localStorage.getItem("chn_api")||"{}");if(c.url)localStorage.setItem("chn_url",c.url);localStorage.removeItem("chn_api")}catch(_){}render()}
 }
 function copyList(){
   const a=P.filter(p=>S.star[p.id]);
