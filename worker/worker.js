@@ -41,7 +41,7 @@ export default {
         const { prompt, images } = await req.json();
         const parts = [{ text: String(prompt || "").slice(0, 12000) }];
         for (const b of (images || []).slice(0, 8)) parts.push({ inline_data: { mime_type: "image/jpeg", data: b } });
-        const model = env.GEMINI_MODEL || "gemini-2.5-flash";
+        const model = env.GEMINI_MODEL || "gemini-3.8-flash";
         const r = await fetch(
           `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${env.GEMINI_API_KEY}`,
           {
@@ -49,7 +49,7 @@ export default {
             headers: { "content-type": "application/json" },
             body: JSON.stringify({
               contents: [{ role: "user", parts }],
-              generationConfig: { responseMimeType: "application/json", temperature: 0.1 },
+              generationConfig: { responseMimeType: "application/json" },
             }),
           }
         );
