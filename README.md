@@ -18,3 +18,9 @@ Without the backend the app still works (Excel reading, compare, export; data ke
 5. Open the web app → ⚙ → **Connect backend**: paste the Worker URL (`https://bkk-chin-link.<account>.workers.dev`) and the team key → Save & reload. Do this once per device.
 
 Status 🟢 in ⚙ means shared data and AI reading are on.
+
+## คีย์รายคน (Team Key ต่อผู้ใช้)
+- `TEAM_KEY` (secret ใน Cloudflare) = คีย์แอดมิน ใช้เข้าได้ทุกอย่าง
+- แอดมิน: ตั้งค่า → "ผู้ใช้ในทีม" → กรอกชื่อ/บทบาท (Vendor ใส่ชื่อ vendor) → "สร้างคีย์ + ส่งลิงก์" → ส่งทาง LINE/แชท
+- ผู้ใช้แตะลิงก์ → เข้าใช้ได้ทันที (ไม่ต้องกรอกรหัส) / Vendor เห็นเฉพาะข้อมูล vendor ของตัวเอง
+- ปิด/ลบคีย์ได้ทุกเมื่อ ตาราง `users` ถูกสร้างอัตโนมัติ ไม่ต้องรัน SQL

@@ -1,6 +1,28 @@
 // BKK CHN LINK backend — Cloudflare Worker + D1 (binding: DB) + Gemini
-// Secrets / vars: TEAM_KEY (secret), GEMINI_API_KEY (secret), GEMINI_MODEL (var, optional), ALLOW_ORIGIN (var, optional)
+// Secrets / vars: TEAM_KEY (secret = ADMIN master key), GEMINI_API_KEY (secret),
+//                 GEMINI_MODEL (var, optional), ALLOW_ORIGIN (var, optional)
+//
+// Auth (header x-team-key):
+//   • TEAM_KEY            -> admin (full access, can create / revoke per-user keys)
+//   • a key from `users`  -> role "homepro" (full data) or "vendor" (only its own vendor's data)
 const COLS = new Set(["requests", "offers"]);
+let ready = false;
+
+async function ensureSchema(env) {
+  if (ready) return;
+  await env.DB.prepare(
+    "CREATE TABLE IF NOT EXISTS docs (col TEXT NOT NULL, id TEXT NOT NULL, data TEXT NOT NULL, updated INTEGER NOT NULL, PRIMARY KEY (col, id))"
+  ).run();
+  await env.DB.prepare(
+    "CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY, name TEXT NOT NULL, role TEXT NOT NULL, vendor TEXT, key TEXT NOT NULL UNIQUE, active INTEGER NOT NULL DEFAULT 1, created INTEGER NOT NULL)"
+  ).run();
+  ready = true;
+}
+
+function rnd(n) {
+  const b = crypto.getRandomValues(new Uint8Array(n));
+  return btoa(String.fromCharCode(...b)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
 
 export default {
   async fetch(req, env) {
@@ -8,34 +30,90 @@ export default {
     const cors = {
       "access-control-allow-origin": origin,
       "access-control-allow-headers": "content-type,x-team-key",
-      "access-control-allow-methods": "GET,PUT,POST,OPTIONS",
+      "access-control-allow-methods": "GET,PUT,POST,PATCH,DELETE,OPTIONS",
       "access-control-max-age": "86400",
     };
     const json = (o, status = 200) =>
       new Response(JSON.stringify(o), { status, headers: { ...cors, "content-type": "application/json" } });
     if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
     try {
-      if (!env.TEAM_KEY || req.headers.get("x-team-key") !== env.TEAM_KEY) return json({ error: "unauthorized" }, 401);
+      await ensureSchema(env);
+      const key = req.headers.get("x-team-key") || "";
+      let me = null;
+      if (env.TEAM_KEY && key === env.TEAM_KEY) me = { role: "admin", name: "Admin", vendor: null };
+      else if (key) {
+        const u = await env.DB.prepare("SELECT id,name,role,vendor FROM users WHERE key=?1 AND active=1").bind(key).first();
+        if (u) me = { id: u.id, role: u.role, name: u.name, vendor: u.vendor };
+      }
+      if (!me) return json({ error: "unauthorized" }, 401);
+
       const url = new URL(req.url);
-      const p = url.pathname.replace(/\/+$/, "").split("/").filter(Boolean); // ["api", ...]
+      const p = url.pathname.replace(/\/+$/, "").split("/").filter(Boolean);
       if (p[0] !== "api") return json({ error: "not found" }, 404);
 
+      // ---- who am I ----
+      if (p[1] === "me" && req.method === "GET") return json(me);
+
+      // ---- user management (admin only) ----
+      if (p[1] === "users") {
+        if (me.role !== "admin") return json({ error: "forbidden" }, 403);
+        if (req.method === "GET" && p.length === 2) {
+          const r = await env.DB.prepare("SELECT id,name,role,vendor,key,active,created FROM users ORDER BY created DESC").all();
+          return json({ users: r.results || [] });
+        }
+        if (req.method === "POST" && p.length === 2) {
+          const b = await req.json();
+          const name = String(b.name || "").trim().slice(0, 80);
+          const role = b.role === "vendor" ? "vendor" : "homepro";
+          const vendor = role === "vendor" ? String(b.vendor || "").trim().slice(0, 120) : null;
+          if (!name) return json({ error: "name required" }, 400);
+          if (role === "vendor" && !vendor) return json({ error: "vendor required" }, 400);
+          const u = { id: rnd(9), name, role, vendor, key: "chn_" + rnd(24), active: 1, created: Date.now() };
+          await env.DB.prepare("INSERT INTO users(id,name,role,vendor,key,active,created) VALUES(?1,?2,?3,?4,?5,1,?6)")
+            .bind(u.id, u.name, u.role, u.vendor, u.key, u.created).run();
+          return json({ user: u });
+        }
+        if (p.length === 3 && req.method === "PATCH") {
+          const b = await req.json();
+          await env.DB.prepare("UPDATE users SET active=?2 WHERE id=?1").bind(p[2], b.active ? 1 : 0).run();
+          return json({ ok: true });
+        }
+        if (p.length === 3 && req.method === "DELETE") {
+          await env.DB.prepare("DELETE FROM users WHERE id=?1").bind(p[2]).run();
+          return json({ ok: true });
+        }
+        return json({ error: "not found" }, 404);
+      }
+
+      // ---- shared documents ----
       if (p[1] === "docs" && COLS.has(p[2])) {
+        const isVendor = me.role === "vendor";
+        if (isVendor && !me.vendor) return json({ error: "forbidden" }, 403);
         if (req.method === "GET" && p.length === 3) {
           const r = await env.DB.prepare("SELECT data FROM docs WHERE col=?1 ORDER BY updated DESC LIMIT 1000").bind(p[2]).all();
-          return json({ docs: (r.results || []).map((x) => JSON.parse(x.data)) });
+          let docs = (r.results || []).map((x) => JSON.parse(x.data));
+          if (isVendor) docs = docs.filter((d) => d && d.vendor === me.vendor);
+          return json({ docs });
         }
         if (req.method === "PUT" && p.length === 4) {
           const body = await req.text();
           if (body.length > 400000) return json({ error: "too large" }, 413);
-          JSON.parse(body);
+          const doc = JSON.parse(body);
+          const id = decodeURIComponent(p[3]);
+          if (isVendor) {
+            const old = await env.DB.prepare("SELECT data FROM docs WHERE col=?1 AND id=?2").bind(p[2], id).first();
+            const oldV = old ? (JSON.parse(old.data) || {}).vendor : null;
+            const ok = old ? oldV === me.vendor : doc.vendor === me.vendor;
+            if (!ok || (doc.vendor && doc.vendor !== me.vendor)) return json({ error: "forbidden" }, 403);
+          }
           await env.DB.prepare(
             "INSERT INTO docs(col,id,data,updated) VALUES(?1,?2,?3,?4) ON CONFLICT(col,id) DO UPDATE SET data=?3, updated=?4"
-          ).bind(p[2], decodeURIComponent(p[3]), body, Date.now()).run();
+          ).bind(p[2], id, body, Date.now()).run();
           return json({ ok: true });
         }
       }
 
+      // ---- AI reading of PDF / PPT / images ----
       if (p[1] === "extract" && req.method === "POST") {
         if (!env.GEMINI_API_KEY) return json({ error: "no GEMINI_API_KEY" }, 500);
         const { prompt, images } = await req.json();

@@ -510,6 +510,9 @@ Object.assign(X.zh,{beTitle:"连接后端",beUrl:"后端地址 (Cloudflare Worke
 Object.assign(X.en,{beTitle:"Connect backend",beUrl:"Backend URL (Cloudflare Worker)",beKey:"Team key",beSave:"Save & reload",beOn:"Connected — shared data and AI reading enabled",beOff:"Not connected — data stays on this device"});
 Object.assign(X.th,{nvS:"ค้นหา",nvR:"Request",nvO:"Offer",nvU:"อัปโหลด"});Object.assign(X.zh,{nvS:"搜索",nvR:"询价",nvO:"报价",nvU:"上传"});Object.assign(X.en,{nvS:"Search",nvR:"Request",nvO:"Offer",nvU:"Upload"});
 Object.assign(X.th,{delBtn:"ลบ",delSure:"แตะอีกครั้งเพื่อยืนยันลบ",delDone:"ลบแล้ว"});Object.assign(X.zh,{delBtn:"删除",delSure:"再点一次确认删除",delDone:"已删除"});Object.assign(X.en,{delBtn:"Delete",delSure:"Tap again to confirm",delDone:"Deleted"});
+Object.assign(X.th,{usTitle:"ผู้ใช้ในทีม (คีย์รายคน)",usName:"ชื่อ",usRole:"บทบาท",usVendor:"ชื่อ Vendor",usAdd:"สร้างคีย์ + ส่งลิงก์",usLink:"ส่งลิงก์",usOff:"ปิด",usOn:"เปิด",usNone:"ยังไม่มีผู้ใช้",usNeed:"กรอกชื่อ (และ Vendor)",usMsg:"แตะลิงก์เพื่อเปิดใช้ BKK CHN LINK",locked:"บัญชีนี้เปลี่ยนบทบาทไม่ได้"});
+Object.assign(X.zh,{usTitle:"团队成员(个人密钥)",usName:"姓名",usRole:"角色",usVendor:"供应商名称",usAdd:"生成密钥并发送链接",usLink:"发送链接",usOff:"停用",usOn:"启用",usNone:"暂无成员",usNeed:"请填写姓名(及供应商)",usMsg:"点击链接即可使用 BKK CHN LINK",locked:"此账号不能切换角色"});
+Object.assign(X.en,{usTitle:"Team members (personal keys)",usName:"Name",usRole:"Role",usVendor:"Vendor name",usAdd:"Create key + send link",usLink:"Send link",usOff:"Disable",usOn:"Enable",usNone:"No members yet",usNeed:"Enter name (and vendor)",usMsg:"Tap the link to open BKK CHN LINK",locked:"This account cannot switch roles"});
 for(const l in X){const c=X[l].cleaning;delete X[l].cleaning;Object.assign(T[l],X[l]);T[l].cats.cleaning=c}
 
 let S={lang:"th",tab:"home",role:null,cat:"all",q:"",sort:"new",rates:{CNY:4.9,USD:35},factor:1.2,star:{},open:null,queue:[],review:[],fields:new Set(),vendors:["Gelunduo (Kelso)","Yiwu Vendor A","Yiwu Vendor B"],vendor:"Gelunduo (Kelso)",vfs:new Set(),cats:new Set()};
@@ -518,9 +521,12 @@ const save=()=>{try{localStorage.setItem("bcl",JSON.stringify({lang:S.lang,star:
 
 /* ===== optional backend (Cloudflare Worker) shim: gives db + sample when not inside Claude ===== */
 (function(){
+  try{const m=location.hash.match(/[#&]k=([^&]+)/),u=location.hash.match(/[&#]u=([^&]+)/);
+    if(m&&u){localStorage.setItem("chn_api",JSON.stringify({url:decodeURIComponent(u[1]),key:decodeURIComponent(m[1])}));history.replaceState(null,"",location.pathname+location.search)}}catch(_){}
   let c=null;try{c=JSON.parse(localStorage.getItem("chn_api")||"null")}catch(_){}
   if(window.claude||!c||!c.url)return;
   const base=c.url.replace(/\/+$/,""),H={"content-type":"application/json","x-team-key":c.key||""};
+  window.CHN_BASE=base;window.CHN_KEY=c.key||"";
   const api=(p,o)=>fetch(base+p,Object.assign({headers:H},o)).then(async r=>{if(!r.ok){let d="";try{const j=await r.json();d=(j.detail||j.error||"")+""}catch(_){}throw new Error("HTTP "+r.status+(d?" · "+d.slice(0,160):""))}return r.json()});
   const db={collection:name=>({onSnapshot:cb=>{let stop=false,last="";const tick=async()=>{try{const r=await api("/api/docs/"+name);const j=JSON.stringify(r.docs);if(j!==last){last=j;cb({docs:r.docs.map(d=>({data:()=>d}))})}}catch(_){}if(!stop)setTimeout(tick,4000)};tick();return()=>{stop=true}}}),
     doc:path=>({set:async v=>{const q=path.split("/");await api("/api/docs/"+q[0]+"/"+q[1],{method:"PUT",body:JSON.stringify(v)})}})};
@@ -528,7 +534,7 @@ const save=()=>{try{localStorage.setItem("bcl",JSON.stringify({lang:S.lang,star:
   const sample=async()=>({});sample.limits=async()=>({images:true});
   sample.json=async(prompt,opts)=>{const imgs=[];for(const b of (opts&&opts.images)||[])imgs.push(await b64(b));const r=await api("/api/extract",{method:"POST",body:JSON.stringify({prompt,images:imgs})});return r.result};
   window.claude={use:async n=>n==="db"?db:n==="sample"?sample:null};
-  window.CHN_BACKEND=true;
+  window.CHN_BACKEND=true;window.CHN_API=api;
 })();
 /* ===== shared DB (requests + vendor offers) ===== */
 let DB=null;
@@ -866,6 +872,7 @@ function render(){
 
 /* events */
 const cap=()=>document.body.style.setProperty('--x','');
+document.addEventListener("change",e=>{if(e.target.id==="uRole"){const w=$("#uVWrap");if(w)w.hidden=e.target.value!=="vendor"}});
 document.addEventListener("click",e=>{
   const rw=e.target.closest("[data-row]");if(rw&&!e.target.closest("input,label")){const id=rw.dataset.row;S.exp[id]=!S.exp[id];render();return}
   const b=e.target.closest("button,.drop");if(!b)return;
@@ -874,7 +881,13 @@ document.addEventListener("click",e=>{
   else if(b.dataset.t){S.tab=b.dataset.t;render();scrollTo(0,0)}
   else if(b.dataset.selall){const a=filtered(),all=a.every(p=>S.star[p.id]);a.forEach(p=>{all?delete S.star[p.id]:S.star[p.id]=1});save();render()}
   else if(b.dataset.clrsel){S.star={};save();render()}
-  else if(b.dataset.role!==undefined){S.role=b.dataset.role||null;S.tab="home";render();scrollTo(0,0)}
+  else if(b.dataset.role!==undefined){if(window.CHN_ME&&window.CHN_ME.role&&window.CHN_ME.role!=="admin"){toast(t("locked"));return}S.role=b.dataset.role||null;S.tab="home";render();scrollTo(0,0)}
+  else if(b.id==="uAdd"){const name=($("#uName").value||"").trim(),role=$("#uRole").value,vendor=($("#uVendor").value||"").trim();
+    if(!name||(role==="vendor"&&!vendor)){toast(t("usNeed"));return}
+    window.CHN_API("/api/users",{method:"POST",body:JSON.stringify({name,role,vendor})}).then(r=>{$("#uName").value="";usrLoad();usrShare(r.user.key)}).catch(e=>toast(e.message))}
+  else if(b.dataset.ulink){usrShare(b.dataset.key)}
+  else if(b.dataset.uact){window.CHN_API("/api/users/"+b.dataset.uact,{method:"PATCH",body:JSON.stringify({active:b.dataset.on!=="1"})}).then(usrLoad).catch(e=>toast(e.message))}
+  else if(b.dataset.udel){if(confirm(t("delSure")))window.CHN_API("/api/users/"+b.dataset.udel,{method:"DELETE"}).then(usrLoad).catch(e=>toast(e.message))}
   else if(b.id==="homeBtn"){if(S.role){S.tab="home";render();scrollTo(0,0)}}
   else if(b.id==="clrBoth"){S.vfs.clear();S.cats.clear();render()}
   else if(b.id==="ofSend"){submitOffer()}
@@ -1212,8 +1225,30 @@ function openSettings(){
   $("#sheet").innerHTML=`<h2><i class=i-settings></i> ${t("settings")}</h2><div class="grid2"><label class="f">${t("rate")}<input id="rate" type="number" step="0.01" value="${S.rates.CNY}"></label><label class="f" style="grid-column:1/3">${t("factor")}<input id="factor" type="number" step="0.01" value="${S.factor}"></label></div>
   <div class="note" style="margin-top:10px">${t("fxNote")}</div>
   ${(()=>{let c={};try{c=JSON.parse(localStorage.getItem("chn_api")||"{}")||{}}catch(_){}return inClaude?"":`<h3><i class=i-weather></i> ${t("beTitle")}</h3><div class="grid2"><label class="f" style="grid-column:1/3">${t("beUrl")}<input id="apiUrl" placeholder="https://xxx.workers.dev" value="${esc(c.url||"")}"></label><label class="f" style="grid-column:1/3">${t("beKey")}<input id="apiKey" type="password" value="${esc(c.key||"")}"></label></div><div class="btnrow"><button class="btn" id="apiSave">${t("beSave")}</button></div><div class="sm" style="font-size:12px;color:var(--mut)">${window.CHN_BACKEND?"🟢 "+t("beOn"):"⚪ "+t("beOff")}</div>`})()}
+  ${window.CHN_ME&&window.CHN_ME.role==="admin"?`<h3><i class=i-user></i> ${t("usTitle")}</h3><div class="grid2"><label class="f">${t("usName")}<input id="uName"></label><label class="f">${t("usRole")}<select id="uRole"><option value="homepro">HomePro</option><option value="vendor">Vendor</option></select></label><label class="f" style="grid-column:1/3" id="uVWrap" hidden>${t("usVendor")}<input id="uVendor" list="uVL"><datalist id="uVL">${S.vendors.map(v=>`<option value="${esc(v)}">`).join("")}</datalist></label></div><div class="btnrow"><button class="btn" id="uAdd">${t("usAdd")}</button></div><div id="usrBox" class="sm" style="font-size:12px;color:var(--mut)">…</div>`:""}
   <div class="btnrow"><button class="btn pri" id="closeSheet">${t("close")}</button></div>`;
   $("#bg").classList.add("show");
+  if(window.CHN_ME&&window.CHN_ME.role==="admin")usrLoad();
+}
+const usrLink=u=>location.origin+location.pathname+"#k="+encodeURIComponent(u.key)+"&u="+encodeURIComponent(window.CHN_BASE);
+async function usrLoad(){
+  const box=$("#usrBox");if(!box)return;
+  try{const r=await window.CHN_API("/api/users");
+    box.innerHTML=(r.users||[]).map(u=>`<div style="display:flex;gap:6px;align-items:center;padding:6px 0;border-top:1px solid var(--line,#eee);opacity:${u.active?1:.5}"><div style="flex:1;min-width:0"><b>${esc(u.name)}</b> · ${u.role==="vendor"?esc(u.vendor||""):"HomePro"}</div><button class="btn" data-ulink="${esc(u.id)}" data-key="${esc(u.key)}">${t("usLink")}</button><button class="btn" data-uact="${esc(u.id)}" data-on="${u.active?1:0}">${u.active?t("usOff"):t("usOn")}</button><button class="btn" data-udel="${esc(u.id)}">✕</button></div>`).join("")||t("usNone");
+  }catch(e){box.textContent=e.message}
+}
+async function usrShare(key){
+  const l=usrLink({key});
+  try{if(navigator.share){await navigator.share({title:"BKK CHN LINK",text:t("usMsg"),url:l});return}}catch(e){if(e&&e.name==="AbortError")return}
+  try{await navigator.clipboard.writeText(l);toast(t("copied"))}catch(_){prompt(t("usLink"),l)}
+}
+async function chnWho(){
+  if(!window.CHN_API)return;
+  try{const me=await window.CHN_API("/api/me");window.CHN_ME=me;
+    if(me.role==="homepro"){S.role="homepro";S.tab="home"}
+    else if(me.role==="vendor"&&me.vendor){S.role="vendor";S.vendor=me.vendor;S.vendors=[me.vendor];S.tab="home"}
+    render();
+  }catch(e){}
 }
 function copyList(){
   const a=P.filter(p=>S.star[p.id]);
@@ -1223,6 +1258,7 @@ function copyList(){
     $("#bg").classList.add("show");setTimeout(()=>{const x=document.querySelector("textarea.out");x&&x.select()},50)});
 }
 render();
+chnWho();
 </script>
 </body>
 </html>
