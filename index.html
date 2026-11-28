@@ -1320,6 +1320,19 @@ function copyList(){
     $("#sheet").innerHTML=`<h2>${t("copy")}</h2><textarea class="out" readonly>${esc(txt)}</textarea><div class="btnrow"><button class="btn pri" id="closeSheet">${t("close")}</button></div>`;
     $("#bg").classList.add("show");setTimeout(()=>{const x=document.querySelector("textarea.out");x&&x.select()},50)});
 }
+/* ===== tap a product picture -> big preview ===== */
+(function(){
+  const z=document.createElement("div");z.id="zoom";z.innerHTML="<img alt=''><button type='button' aria-label='close'>✕</button>";document.body.appendChild(z);
+  const st=document.createElement("style");st.textContent="#zoom{position:fixed;inset:0;z-index:99999;background:rgba(10,14,40,.88);display:none;align-items:center;justify-content:center;padding:16px}#zoom.show{display:flex}#zoom img{max-width:96vw;max-height:88vh;object-fit:contain;background:#fff;border-radius:14px;box-shadow:0 10px 40px rgba(0,0,0,.5)}#zoom button{position:absolute;top:calc(env(safe-area-inset-top,0px) + 14px);right:14px;width:44px;height:44px;border-radius:50%;border:0;background:#dff35a;color:#111;font-size:20px;font-weight:700}.th2 img,.thumb img,.ch2 img{cursor:zoom-in}";document.head.appendChild(st);
+  const close=()=>z.classList.remove("show");
+  z.addEventListener("click",close);
+  window.addEventListener("click",e=>{
+    const im=e.target;if(!im||im.tagName!=="IMG"||!im.src||!im.closest(".th2,.thumb,.ch2,.rv"))return;
+    if(im.closest("label")||im.closest("#zoom"))return;
+    e.stopPropagation();e.preventDefault();z.querySelector("img").src=im.src;z.classList.add("show");
+  },true);
+  document.addEventListener("keydown",e=>{if(e.key==="Escape")close()});
+})();
 render();
 chnWho();
 </script>
