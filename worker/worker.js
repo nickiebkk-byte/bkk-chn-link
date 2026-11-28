@@ -82,12 +82,15 @@ export default {
         const first = cl(b.first, 60), last = cl(b.last, 60), position = cl(b.position, 80);
         const role = b.role === "vendor" ? "vendor" : "homepro";
         const vendor = role === "vendor" ? cl(b.vendor, 120) : null;
+        const email = cl(b.email, 120).toLowerCase();
         if (!first || !last || !position || (role === "vendor" && !vendor)) return json({ error: "missing fields" }, 400);
+        if (role === "homepro" && !/^[^\s@]+@homepro\.co\.th$/.test(email)) return json({ error: "email", detail: "HomePro ต้องใช้อีเมล @homepro.co.th" }, 400);
+        if (email && (await env.DB.prepare("SELECT 1 FROM users WHERE email=?1 AND status!='rejected'").bind(email).first())) return json({ error: "email used", detail: "อีเมลนี้สมัครแล้ว" }, 409);
         const n = await env.DB.prepare("SELECT COUNT(*) AS n FROM users WHERE status='pending'").first();
         if (n && n.n >= 200) return json({ error: "too many pending" }, 429);
         const u = { id: rnd(9), key: "chn_" + rnd(24) };
-        await env.DB.prepare("INSERT INTO users(id,name,role,vendor,key,active,created,first_name,last_name,position,status,ai) VALUES(?1,?2,?3,?4,?5,0,?6,?7,?8,?9,'pending',0)")
-          .bind(u.id, first + " " + last, role, vendor, u.key, Date.now(), first, last, position).run();
+        await env.DB.prepare("INSERT INTO users(id,name,role,vendor,key,active,created,first_name,last_name,position,status,ai,email) VALUES(?1,?2,?3,?4,?5,0,?6,?7,?8,?9,'pending',0,?10)")
+          .bind(u.id, first + " " + last, role, vendor, u.key, Date.now(), first, last, position, email || null).run();
         return json({ key: u.key });
       }
       const key = req.headers.get("x-team-key") || "";
@@ -115,7 +118,7 @@ export default {
       if (p[1] === "users") {
         if (me.role !== "admin") return json({ error: "forbidden" }, 403);
         if (req.method === "GET" && p.length === 2) {
-          const r = await env.DB.prepare("SELECT id,name,role,vendor,key,active,created,first_name,last_name,position,status,ai FROM users ORDER BY created DESC").all();
+          const r = await env.DB.prepare("SELECT id,name,role,vendor,key,active,created,first_name,last_name,position,status,ai,email FROM users ORDER BY created DESC").all();
           return json({ users: r.results || [] });
         }
         if (req.method === "POST" && p.length === 2) {

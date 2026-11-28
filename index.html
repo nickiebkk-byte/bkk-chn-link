@@ -516,9 +516,9 @@ Object.assign(X.en,{usTitle:"Team members (personal keys)",usName:"Name",usRole:
 Object.assign(X.th,{lgHint:"เข้าสู่ระบบด้วยคีย์ของคุณ (หรือแตะลิงก์ที่ได้รับ)",lgKey:"คีย์",lgOrLink:"/ วางลิงก์",lgGo:"เข้าสู่ระบบ",lgOut:"ออกจากระบบ",lgBad:"คีย์ไม่ถูกต้องหรือถูกปิดใช้งาน",lgRoles:"บทบาท: Admin · HomePro · Vendor — ระบบกำหนดจากคีย์ของคุณ"});
 Object.assign(X.zh,{lgHint:"请使用您的密钥登录(或点击收到的链接)",lgKey:"密钥",lgOrLink:"/ 粘贴链接",lgGo:"登录",lgOut:"退出登录",lgBad:"密钥无效或已停用",lgRoles:"角色:Admin · HomePro · Vendor — 由您的密钥决定"});
 Object.assign(X.en,{lgHint:"Sign in with your key (or tap the link you received)",lgKey:"Key",lgOrLink:"/ paste link",lgGo:"Sign in",lgOut:"Sign out",lgBad:"Key invalid or disabled",lgRoles:"Roles: Admin · HomePro · Vendor — set by your key"});
-Object.assign(X.th,{sgOpen:"สมัครใช้งาน",sgTitle:"สมัครใช้งาน (รอ Admin อนุมัติ)",sgFirst:"ชื่อ",sgLast:"นามสกุล",sgPos:"ตำแหน่ง",sgCo:"ชื่อบริษัท (Vendor)",sgSend:"ส่งใบสมัคร",sgWait:"ส่งใบสมัครแล้ว — รอ Admin อนุมัติ",sgRej:"ใบสมัครไม่ได้รับการอนุมัติ",sgOff:"บัญชีนี้ถูกปิดใช้งาน",sgRef:"ตรวจสอบสถานะ",sgPend:"รออนุมัติ",sgOkAi:"อนุมัติ + ใช้ AI ได้",sgOkNo:"อนุมัติ (ไม่ให้ใช้ AI)",sgNo:"ปฏิเสธ"});
-Object.assign(X.zh,{sgOpen:"申请使用",sgTitle:"申请使用(等待管理员批准)",sgFirst:"名",sgLast:"姓",sgPos:"职位",sgCo:"公司名称(Vendor)",sgSend:"提交申请",sgWait:"申请已提交 — 等待管理员批准",sgRej:"申请未获批准",sgOff:"此账号已停用",sgRef:"检查状态",sgPend:"待批准",sgOkAi:"批准 + 可用 AI",sgOkNo:"批准(不可用 AI)",sgNo:"拒绝"});
-Object.assign(X.en,{sgOpen:"Sign up",sgTitle:"Sign up (needs Admin approval)",sgFirst:"First name",sgLast:"Last name",sgPos:"Position",sgCo:"Company (Vendor)",sgSend:"Submit",sgWait:"Submitted — waiting for Admin approval",sgRej:"Your request was not approved",sgOff:"This account is disabled",sgRef:"Check status",sgPend:"Pending",sgOkAi:"Approve + AI",sgOkNo:"Approve (no AI)",sgNo:"Reject"});
+Object.assign(X.th,{sgMail:"อีเมลบริษัท (@homepro.co.th)",sgMailBad:"HomePro ต้องใช้อีเมล @homepro.co.th",sgOpen:"สมัครใช้งาน",sgTitle:"สมัครใช้งาน (รอ Admin อนุมัติ)",sgFirst:"ชื่อ",sgLast:"นามสกุล",sgPos:"ตำแหน่ง",sgCo:"ชื่อบริษัท (Vendor)",sgSend:"ส่งใบสมัคร",sgWait:"ส่งใบสมัครแล้ว — รอ Admin อนุมัติ",sgRej:"ใบสมัครไม่ได้รับการอนุมัติ",sgOff:"บัญชีนี้ถูกปิดใช้งาน",sgRef:"ตรวจสอบสถานะ",sgPend:"รออนุมัติ",sgOkAi:"อนุมัติ + ใช้ AI ได้",sgOkNo:"อนุมัติ (ไม่ให้ใช้ AI)",sgNo:"ปฏิเสธ"});
+Object.assign(X.zh,{sgMail:"公司邮箱 (@homepro.co.th)",sgMailBad:"HomePro 必须使用 @homepro.co.th 邮箱",sgOpen:"申请使用",sgTitle:"申请使用(等待管理员批准)",sgFirst:"名",sgLast:"姓",sgPos:"职位",sgCo:"公司名称(Vendor)",sgSend:"提交申请",sgWait:"申请已提交 — 等待管理员批准",sgRej:"申请未获批准",sgOff:"此账号已停用",sgRef:"检查状态",sgPend:"待批准",sgOkAi:"批准 + 可用 AI",sgOkNo:"批准(不可用 AI)",sgNo:"拒绝"});
+Object.assign(X.en,{sgMail:"Company email (@homepro.co.th)",sgMailBad:"HomePro requires an @homepro.co.th email",sgOpen:"Sign up",sgTitle:"Sign up (needs Admin approval)",sgFirst:"First name",sgLast:"Last name",sgPos:"Position",sgCo:"Company (Vendor)",sgSend:"Submit",sgWait:"Submitted — waiting for Admin approval",sgRej:"Your request was not approved",sgOff:"This account is disabled",sgRef:"Check status",sgPend:"Pending",sgOkAi:"Approve + AI",sgOkNo:"Approve (no AI)",sgNo:"Reject"});
 for(const l in X){const c=X[l].cleaning;delete X[l].cleaning;Object.assign(T[l],X[l]);T[l].cats.cleaning=c}
 
 let S={lang:"th",tab:"home",role:null,cat:"all",q:"",sort:"new",rates:{CNY:4.9,USD:35},factor:1.2,star:{},open:null,queue:[],review:[],fields:new Set(),vendors:["Gelunduo (Kelso)","Yiwu Vendor A","Yiwu Vendor B"],vendor:"Gelunduo (Kelso)",vfs:new Set(),cats:new Set()};
@@ -738,7 +738,7 @@ function vLogin(){
   ${window.CHN_SAME?"":`<label class="f" style="grid-column:1/3">${t("beUrl")}<input id="lgUrl" placeholder="https://xxx.workers.dev" value="${esc(url)}"></label>`}</div>
   ${S.lgErr?`<div class="sm" style="color:#d33;margin:6px 0">${esc(S.lgErr)}</div>`:""}
   <div class="btnrow"><button class="btn pri" id="lgGo">${t("lgGo")}</button><button class="btn" id="sgToggle">${t("sgOpen")}</button></div>
-  ${S.sgOpen?`<h3>${t("sgTitle")}</h3><div class="grid2"><label class="f">${t("sgFirst")}<input id="sgFirst"></label><label class="f">${t("sgLast")}<input id="sgLast"></label><label class="f" style="grid-column:1/3">${t("sgPos")}<input id="sgPos"></label><label class="f" style="grid-column:1/3">${t("usRole")}<select id="sgRole"><option value="homepro">HomePro</option><option value="vendor">Vendor</option></select></label><label class="f" style="grid-column:1/3" id="sgVWrap" hidden>${t("sgCo")}<input id="sgCo"></label></div><div class="btnrow"><button class="btn pri" id="sgGo">${t("sgSend")}</button></div>`:""}
+  ${S.sgOpen?`<h3>${t("sgTitle")}</h3><div class="grid2"><label class="f">${t("sgFirst")}<input id="sgFirst"></label><label class="f">${t("sgLast")}<input id="sgLast"></label><label class="f" style="grid-column:1/3">${t("sgPos")}<input id="sgPos"></label><label class="f" style="grid-column:1/3">${t("usRole")}<select id="sgRole"><option value="homepro">HomePro</option><option value="vendor">Vendor</option></select></label><label class="f" style="grid-column:1/3" id="sgEWrap">${t("sgMail")}<input id="sgMail" type="email" inputmode="email" autocapitalize="off" placeholder="name@homepro.co.th"></label><label class="f" style="grid-column:1/3" id="sgVWrap" hidden>${t("sgCo")}<input id="sgCo"></label></div><div class="btnrow"><button class="btn pri" id="sgGo">${t("sgSend")}</button></div>`:""}
   <div class="sm" style="font-size:12px;color:var(--mut);margin-top:8px">${t("lgRoles")}</div>`;
 }
 function vPend(){
@@ -905,7 +905,7 @@ function render(){
 
 /* events */
 const cap=()=>document.body.style.setProperty('--x','');
-document.addEventListener("change",e=>{if(e.target.id==="sgRole"){const w=$("#sgVWrap");if(w)w.hidden=e.target.value!=="vendor"}
+document.addEventListener("change",e=>{if(e.target.id==="sgRole"){const w=$("#sgVWrap");if(w)w.hidden=e.target.value!=="vendor";const m=$("#sgEWrap");if(m)m.hidden=e.target.value==="vendor"}
   if(e.target.id==="uRole"){const w=$("#uVWrap");if(w)w.hidden=e.target.value!=="vendor"}});
 document.addEventListener("click",e=>{
   const rw=e.target.closest("[data-row]");if(rw&&!e.target.closest("input,label")){const id=rw.dataset.row;S.exp[id]=!S.exp[id];render();return}
@@ -922,11 +922,12 @@ document.addEventListener("click",e=>{
     try{localStorage.setItem("chn_api",JSON.stringify({url:u,key:k}))}catch(_){}location.reload()}
   else if(b.id==="sgToggle"){S.sgOpen=!S.sgOpen;render()}
   else if(b.id==="sgRef"){chnWho()}
-  else if(b.id==="sgGo"){const g=i=>($("#"+i).value||"").trim(),role=$("#sgRole").value,first=g("sgFirst"),last=g("sgLast"),position=g("sgPos"),vendor=g("sgCo");
-    if(!first||!last||!position||(role==="vendor"&&!vendor)){toast(t("usNeed"));return}
+  else if(b.id==="sgGo"){const g=i=>($("#"+i).value||"").trim(),role=$("#sgRole").value,first=g("sgFirst"),last=g("sgLast"),position=g("sgPos"),vendor=g("sgCo"),email=g("sgMail").toLowerCase();
+    if(!first||!last||!position||(role==="vendor"&&!vendor)||(role==="homepro"&&!email)){toast(t("usNeed"));return}
+    if(role==="homepro"&&!/^[^\s@]+@homepro\.co\.th$/.test(email)){toast(t("sgMailBad"));return}
     const base=window.CHN_SAME?location.origin:(($("#lgUrl")||{}).value||"").trim().replace(/\/+$/,"");
     if(!base){toast(t("usNeed"));return}
-    fetch(base+"/api/signup",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({first,last,position,role,vendor})}).then(r=>r.ok?r.json():Promise.reject(new Error("HTTP "+r.status))).then(j=>{localStorage.setItem("chn_api",JSON.stringify({url:base,key:j.key}));location.reload()}).catch(e=>toast(e.message))}
+    fetch(base+"/api/signup",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({first,last,position,role,vendor,email})}).then(async r=>{if(r.ok)return r.json();let d="";try{d=(await r.json()).detail||""}catch(_){}throw new Error(d||"HTTP "+r.status)}).then(j=>{localStorage.setItem("chn_api",JSON.stringify({url:base,key:j.key}));location.reload()}).catch(e=>toast(e.message))}
   else if(b.id==="lgOut"){try{const c=JSON.parse(localStorage.getItem("chn_api")||"{}");if(c.url)localStorage.setItem("chn_url",c.url);localStorage.removeItem("chn_api")}catch(_){}location.reload()}
   else if(b.id==="uAdd"){const name=($("#uName").value||"").trim(),role=$("#uRole").value,vendor=($("#uVendor").value||"").trim();
     if(!name||(role==="vendor"&&!vendor)){toast(t("usNeed"));return}
@@ -1283,7 +1284,7 @@ const usrLink=u=>location.origin+location.pathname+"#k="+encodeURIComponent(u.ke
 async function usrLoad(){
   const box=$("#usrBox");if(!box)return;
   try{const r=await window.CHN_API("/api/users");const us=r.users||[];
-    const row=u=>{const who=`<b>${esc(u.name)}</b>${u.position?" · "+esc(u.position):""} · ${u.role==="vendor"?esc(u.vendor||""):"HomePro"}`;
+    const row=u=>{const who=`<b>${esc(u.name)}</b>${u.position?" · "+esc(u.position):""} · ${u.role==="vendor"?esc(u.vendor||""):"HomePro"}${u.email?" · "+esc(u.email):""}`;
       if(u.status==="pending")return `<div style="padding:8px 0;border-top:1px solid var(--line,#eee)"><div>🕓 ${who}</div><div class="btnrow"><button class="btn pri" data-uok="${esc(u.id)}" data-ai="1">${t("sgOkAi")}</button><button class="btn" data-uok="${esc(u.id)}" data-ai="0">${t("sgOkNo")}</button><button class="btn" data-uno="${esc(u.id)}">${t("sgNo")}</button></div></div>`;
       if(u.status==="rejected")return `<div style="padding:6px 0;border-top:1px solid var(--line,#eee);opacity:.5;display:flex;gap:6px;align-items:center"><div style="flex:1">⛔ ${who}</div><button class="btn" data-udel="${esc(u.id)}">✕</button></div>`;
       return `<div style="display:flex;gap:6px;align-items:center;padding:6px 0;border-top:1px solid var(--line,#eee);opacity:${u.active?1:.5}"><div style="flex:1;min-width:0">${who}</div><button class="btn" data-uai="${esc(u.id)}" data-on="${u.ai?1:0}">AI ${u.ai?"✓":"✕"}</button><button class="btn" data-ulink="${esc(u.id)}" data-key="${esc(u.key)}">${t("usLink")}</button><button class="btn" data-uact="${esc(u.id)}" data-on="${u.active?1:0}">${u.active?t("usOff"):t("usOn")}</button><button class="btn" data-udel="${esc(u.id)}">✕</button></div>`};
