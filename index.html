@@ -519,6 +519,7 @@ Object.assign(X.en,{lgHint:"Sign in with your key (or tap the link you received)
 Object.assign(X.th,{sgMail:"อีเมลบริษัท (@homepro.co.th)",sgMailBad:"HomePro ต้องใช้อีเมล @homepro.co.th",sgOpen:"สมัครใช้งาน",sgTitle:"สมัครใช้งาน (รอ Admin อนุมัติ)",sgFirst:"ชื่อ",sgLast:"นามสกุล",sgPos:"ตำแหน่ง",sgCo:"ชื่อบริษัท (Vendor)",sgSend:"ส่งใบสมัคร",sgWait:"ส่งใบสมัครแล้ว — รอ Admin อนุมัติ",sgRej:"ใบสมัครไม่ได้รับการอนุมัติ",sgOff:"บัญชีนี้ถูกปิดใช้งาน",sgRef:"ตรวจสอบสถานะ",sgPend:"รออนุมัติ",sgOkAi:"อนุมัติ + ใช้ AI ได้",sgOkNo:"อนุมัติ (ไม่ให้ใช้ AI)",sgNo:"ปฏิเสธ"});
 Object.assign(X.zh,{sgMail:"公司邮箱 (@homepro.co.th)",sgMailBad:"HomePro 必须使用 @homepro.co.th 邮箱",sgOpen:"申请使用",sgTitle:"申请使用(等待管理员批准)",sgFirst:"名",sgLast:"姓",sgPos:"职位",sgCo:"公司名称(Vendor)",sgSend:"提交申请",sgWait:"申请已提交 — 等待管理员批准",sgRej:"申请未获批准",sgOff:"此账号已停用",sgRef:"检查状态",sgPend:"待批准",sgOkAi:"批准 + 可用 AI",sgOkNo:"批准(不可用 AI)",sgNo:"拒绝"});
 Object.assign(X.en,{sgMail:"Company email (@homepro.co.th)",sgMailBad:"HomePro requires an @homepro.co.th email",sgOpen:"Sign up",sgTitle:"Sign up (needs Admin approval)",sgFirst:"First name",sgLast:"Last name",sgPos:"Position",sgCo:"Company (Vendor)",sgSend:"Submit",sgWait:"Submitted — waiting for Admin approval",sgRej:"Your request was not approved",sgOff:"This account is disabled",sgRef:"Check status",sgPend:"Pending",sgOkAi:"Approve + AI",sgOkNo:"Approve (no AI)",sgNo:"Reject"});
+Object.assign(X.th,{delVd:"ลบ VENDOR นี้ + สินค้า ข้อเสนอ คำขอทั้งหมด"});Object.assign(X.zh,{delVd:"删除此 VENDOR 及其全部商品、报价、需求"});Object.assign(X.en,{delVd:"Delete this VENDOR + all its products, offers, requests"});
 for(const l in X){const c=X[l].cleaning;delete X[l].cleaning;Object.assign(T[l],X[l]);T[l].cats.cleaning=c}
 
 let S={lang:"th",tab:"home",role:null,cat:"all",q:"",sort:"new",rates:{CNY:4.9,USD:35},factor:1.2,star:{},open:null,queue:[],review:[],fields:new Set(),vendors:["Gelunduo (Kelso)","Yiwu Vendor A","Yiwu Vendor B"],vendor:"Gelunduo (Kelso)",vfs:new Set(),cats:new Set()};
@@ -554,6 +555,9 @@ let DB=null;
 const clean=o=>JSON.parse(JSON.stringify(o));
 const lsSave=()=>{try{localStorage.setItem("bkkcl1",JSON.stringify({r:S.requests,o:P.filter(p=>p.src==="Offer").map(p=>Object.assign({},p,{img:null}))}))}catch(_){}};
 function lsLoad(){try{const d=JSON.parse(localStorage.getItem("bkkcl1")||"null");if(d){if(d.r&&d.r.length)S.requests=d.r;(d.o||[]).forEach(o=>{if(!P.some(p=>p.id===o.id))P.push(o)})}}catch(_){}}
+const vKey=n=>"v"+[...String(n)].reduce((h,c)=>(h*31+c.charCodeAt(0))>>>0,7).toString(36);
+const dbVendor=(name,del)=>{if(!DB)return;try{DB.doc("vendors/"+vKey(name)).set({id:vKey(name),name,vendor:name,deleted:!!del}).catch(e=>toast(e&&e.message||"save failed"))}catch(_){}};
+const SEED_V=["Gelunduo (Kelso)","Yiwu Vendor A","Yiwu Vendor B"];
 const dbReq=r=>{if(!DB){lsSave();return}try{DB.doc("requests/"+r.id).set(clean(r)).catch(()=>{})}catch(_){}};
 const dbOffer=p=>{if(p.src!=="Offer"&&!p.imp)return;if(!DB){lsSave();return}try{const o=clean(p);if(!p.imp)delete o.img;DB.doc((p.imp?"products/":"offers/")+p.id).set(o).catch(e=>toast(e&&e.message||"save failed"))}catch(_){}};
 const snapDocs=sn=>{const out=[];const ds=sn&&(sn.docs||(sn.forEach?null:null));if(ds){ds.forEach(d=>{const v=typeof d.data==="function"?d.data():d;if(v)out.push(v)})}else if(sn&&sn.forEach){sn.forEach(d=>{const v=typeof d.data==="function"?d.data():d;if(v)out.push(v)})}return out};
@@ -563,6 +567,9 @@ const snapDocs=sn=>{const out=[];const ds=sn&&(sn.docs||(sn.forEach?null:null));
   let t1=setTimeout(()=>{},0);
   try{
     DB.collection("requests").onSnapshot(sn=>{const a=snapDocs(sn).filter(o=>!o.deleted);S.requests=a.sort((x,y)=>(y.id||0)-(x.id||0));S.dbLive=true;if(!document.activeElement||!/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)||document.activeElement.id==="q")render()});
+    DB.collection("vendors").onSnapshot(sn=>{const a=snapDocs(sn),gone=new Set(a.filter(o=>o.deleted).map(o=>o.name)),add=a.filter(o=>!o.deleted).map(o=>o.name);
+      if(!(window.CHN_ME&&window.CHN_ME.role==="vendor")){S.vendors=[...new Set([...SEED_V,...add])].filter(v=>!gone.has(v));if(!S.vendors.includes(S.vendor))S.vendor=S.vendors[0]||""}
+      if(!document.activeElement||!/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName))render()});
     DB.collection("products").onSnapshot(sn=>{const a=snapDocs(sn).filter(o=>!o.deleted);P=P.filter(p=>!p.imp);a.forEach(o=>{o.imp=true;try{ensureCat(o.cat);(o.extra||[]).forEach(e=>S.fields.add(e.k))}catch(_){}P.push(o)});if(!document.activeElement||!/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName))render()});
     DB.collection("offers").onSnapshot(sn=>{const a=snapDocs(sn).filter(o=>!o.deleted),imgs={};P.filter(p=>p.src==="Offer").forEach(p=>imgs[p.id]=p.img);P=P.filter(p=>p.src!=="Offer");a.forEach(o=>{o.img=imgs[o.id]||null;P.push(o)});if(!document.activeElement||!/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName))render()});
   }catch(_){}
@@ -597,7 +604,7 @@ const gcls=g=>g==null?"g-na":g>=30?"g-ok":g>=20?"g-warn":"g-bad";
 const gtxt=g=>g==null?"—":g.toFixed(1)+"%";
 const money=n=>n==null?"—":Math.round(n).toLocaleString("en-US");
 const nm=p=>p[S.lang]||p.th;
-const delBtn=(k,id,cls)=>{const key=k+":"+id,arm=S.delArm===key;return `<button class="btn del ${arm?"arm":""} ${cls||""}" data-del="${key}">${arm?"<i class=i-notif></i> "+t("delSure"):"<i class=i-del></i> "+t("delBtn")}</button>`};
+const delBtn=(k,id,cls)=>{const key=k+":"+id,arm=S.delArm===key;return `<button class="btn del ${arm?"arm":""} ${cls||""}" data-del="${key}">${arm?"<i class=i-notif></i> "+t("delSure"):"<i class=i-del></i> "+(k==="vd"?t("delVd"):t("delBtn"))}</button>`};
 function doDel(key){
   const i=key.indexOf(":"),k=key.slice(0,i),id=key.slice(i+1);
   if(S.delArm!==key){S.delArm=key;render();setTimeout(()=>{if(S.delArm===key){S.delArm=null;render()}},4000);return}
@@ -606,6 +613,13 @@ function doDel(key){
     if(p&&(p.src==="Offer"||p.imp)){if(DB){try{DB.doc((p.imp?"products/":"offers/")+id).set({id:p.id,vendor:p.vendor,deleted:true}).catch(()=>{})}catch(_){}}else lsSave()}}
   else if(k==="r"){const r=S.requests.find(same);S.requests=S.requests.filter(x=>!same(x));delete S.exp["r"+id];
     if(r){if(DB){try{DB.doc("requests/"+id).set({id:r.id,deleted:true}).catch(()=>{})}catch(_){}}else lsSave()}}
+  else if(k==="vd"){
+    const tomb=(col,o)=>{if(DB){try{DB.doc(col+"/"+o.id).set({id:o.id,vendor:o.vendor,deleted:true}).catch(()=>{})}catch(_){}}};
+    P.filter(p=>p.vendor===id).forEach(p=>{if(p.imp)tomb("products",p);else if(p.src==="Offer")tomb("offers",p);delete S.star[p.id]});
+    S.requests.filter(r=>r.vendor===id).forEach(r=>tomb("requests",r));
+    P=P.filter(p=>p.vendor!==id);S.requests=S.requests.filter(r=>r.vendor!==id);S.review=S.review.filter(r=>r.vendor!==id);S.queue=S.queue;
+    S.vendors=S.vendors.filter(v=>v!==id);S.vfs.delete(id);S.vendor=S.vendors[0]||"";dbVendor(id,true);save();if(!DB)lsSave();
+  }
   else if(k==="q"){S.queue=S.queue.filter(x=>!same(x))}
   else if(k==="v"){S.review=S.review.filter(x=>!same(x))}
   toast(t("delDone"));render();
@@ -667,6 +681,7 @@ function vImport(){
   const vdr=S.role==="vendor";
   return `${vdr?`<div class="foundbox" style="margin-top:0"><b><i class=i-globe></i> ${esc(S.vendor)}</b><span class="nf2">${t("hideNote")}</span></div>`:""}<label class="f" style="margin-bottom:8px;${vdr?"display:none":""}"><b style="color:var(--ink);font-size:14px"><i class=i-globe></i> ${t("vFor")}</b><select id="vsel" style="width:100%;margin-top:4px;padding:11px;border-radius:12px;border:1px solid var(--line);background:var(--card)">${S.vendors.map(v=>`<option value="${esc(v)}" ${S.vendor===v?"selected":""}>${esc(v)}</option>`).join("")}</select></label>
    <div class="search" style="margin-bottom:10px;${vdr?"display:none":""}"><input id="vnew" placeholder="${t("vName")}"><button class="btn" id="vadd" style="flex:none;width:auto;padding:0 12px">＋ ${t("addV")}</button></div>
+   ${vdr||!S.vendor?"":`<div style="margin-bottom:10px">${delBtn("vd",S.vendor,"")}</div>`}
    <div class="drop" id="drop"><div class="big"><i class=i-file></i><i class=i-note></i><i class=i-camera></i></div><b>${t("drop")}</b><small>${t("dropSub")}</small>
    <div class="fmt"><span>PDF</span><span>PPT / PPTX</span><span>Excel / CSV</span><span>JPG / PNG</span></div></div>
    <input type="file" id="file" multiple hidden accept=".pdf,.ppt,.pptx,.xls,.xlsx,.csv,image/*">
@@ -969,10 +984,10 @@ document.addEventListener("click",e=>{
   else if(b.id==="closeSheet"){closeSheet()}
   else if(b.dataset.demo){const c=SC[+b.dataset.demo];startJob(c.name,c,false)}
   else if(b.dataset.rv){const [i,x,a]=b.dataset.rv.split(":");doAct(i,+x,a);render()}
-  else if(b.dataset.rvv){const r=S.review.find(x=>x.id==b.dataset.rvv),v=r.docVendor;if(!S.vendors.includes(v))S.vendors.push(v);S.vendor=v;r.vendor=v;if(r.rebuild)r.items=r.rebuild(v).items;render()}
+  else if(b.dataset.rvv){const r=S.review.find(x=>x.id==b.dataset.rvv),v=r.docVendor;if(!S.vendors.includes(v))S.vendors.push(v);dbVendor(v,false);S.vendor=v;r.vendor=v;if(r.rebuild)r.items=r.rebuild(v).items;render()}
   else if(b.dataset.rvall){const r=S.review.find(x=>x.id==b.dataset.rvall);r.items.forEach((it,ix)=>{if(it.st==="pending"&&it.kind!=="conflict")doAct(r.id,ix,"use")});render()}
   else if(b.dataset.hist){const [id,f,i]=b.dataset.hist.split(":");const p=P.find(x=>x.id==id);p[f]=p.hist[f][+i].v;openSheet(p.id);render()}
-  else if(b.id==="vadd"){const v=($("#vnew").value||"").trim();if(v){if(!S.vendors.includes(v))S.vendors.push(v);S.vendor=v;render()}}
+  else if(b.id==="vadd"){const v=($("#vnew").value||"").trim();if(v){if(!S.vendors.includes(v))S.vendors.push(v);S.vendor=v;dbVendor(v,false);render()}}
   else if(b.id==="togPg"){const i=$("#pgimg");i.style.display=i.style.display==="none"?"block":"none"}
 });
 document.addEventListener("input",e=>{
@@ -1109,11 +1124,12 @@ async function startAI(file){
     else if(/\.ppt$/i.test(file.name)){throw new Error(t("aiNoPpt"))}
     else{kind="IMG";units=[{label:file.name,text:"",img:await jpegOf(file,1600)}]}
     q.pct=25;render();
-    const imgsOf=u=>u.imgs||(u.img?[u.img]:[]),prods=[];let docV=null,done=0,next=0,fail=null;
+    const imgsOf=u=>u.imgs||(u.img?[u.img]:[]),prods=[],diagRef={};let docV=null,done=0,next=0,fail=null,diag=null;
     const one=async k=>{
       const u=units[k],fl=imgsOf(u);let res;
       try{res=await aiExtract(sample,u.label+": "+u.text,fl)}catch(e){e.message=(e.message||"")+" ("+u.label+")";throw e}
       if(res.vendor&&!docV)docV=String(res.vendor);
+      if(!diag)diag={imgs:fl.length,txt:(u.text||"").length,raw:JSON.stringify(res).slice(0,140)};
       let th=null;const out=[];
       for(const p of (res.products||[])){if(!fl.length)continue;if(th==null)th=await pageThumb(fl[0]);p.imgUrl=th;out.push(p)}
       prods[k]=out;done++;q.pct=25+Math.round(70*done/units.length);render();
@@ -1125,7 +1141,7 @@ async function startAI(file){
     prods.forEach(p=>{const key=String(p.sku||p.name_en||p.name_th||"").toLowerCase().trim();if(!key||seen.has(key)||!(p.name_en||p.name_th)||!p.imgUrl)return;seen.add(key);
       const f=p.fields&&typeof p.fields==="object"?Object.entries(p.fields).filter(([k,v])=>k&&v!=null&&String(v).trim()).map(([k,v])=>[String(k).slice(0,60),String(v).slice(0,160)]):[];
       rows.push({sku:p.sku?String(p.sku):"",name:p.name_en||p.name_th||"",fob:Number(p.fob)>0?Number(p.fob):null,moq:Number(p.moq)>0?Number(p.moq):null,sale:null,per:Number(p.pcs_per_carton)>0?Number(p.pcs_per_carton):null,mat:p.material||null,cat:p.category||null,extras:f,cur:p.currency==="CNY"||p.currency==="USD"?p.currency:"CNY",curGuess:!p.currency,img:p.imgUrl})});
-    if(!rows.length){q.pct=100;q.err=t("aiNone");render();return}
+    if(!rows.length){q.pct=100;q.err=t("aiNone")+" · "+units.length+" p"+(diag?" · img "+diag.imgs+" · txt "+diag.txt+" · "+diag.raw:"");render();return}
     const r=buildExcelReview(file.name,kind,{rows,docVendor:docV},vend);r.type="AI";S.review.unshift(r);
     q.pct=100;q.n=r.items.length;
   }catch(e){q.pct=100;q.err=t("aiFail")+": "+String(e&&(e.message||e.code)||e).slice(0,120)}
