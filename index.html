@@ -144,6 +144,7 @@ header{flex-wrap:wrap;row-gap:6px}header>div:nth-child(2){min-width:0;flex:1 1 1
 .dtr>div{min-width:0}.dtr .n{white-space:nowrap}
 @media (min-width:700px){.dth,.dtr{grid-template-columns:26px 56px minmax(0,1fr) 90px 90px 14px}.dth.c4,.dtr.c4{grid-template-columns:minmax(0,1fr) 90px 90px 14px}.dth.c5,.dtr.c5{grid-template-columns:56px minmax(0,1fr) 90px 90px 14px}}
 @media (max-width:359px){.dth,.dtr{grid-template-columns:24px 40px minmax(0,1fr) 48px 48px 10px}.dth.c4,.dtr.c4{grid-template-columns:minmax(0,1fr) 50px 50px 10px}.dth.c5,.dtr.c5{grid-template-columns:40px minmax(0,1fr) 50px 50px 10px}}
+.btn.del{color:#b3261e;border-color:#e8b9b4;background:#fff}.btn.del.arm{background:#b3261e;color:#fff;border-color:#b3261e}.qdel{margin-top:6px}
 </style>
 </head>
 <body>
@@ -233,6 +234,7 @@ Object.assign(X.th,{chooseMenu:"เลือกเมนู"});Object.assign(X.z
 Object.assign(X.th,{beTitle:"เชื่อมระบบหลังบ้าน",beUrl:"Backend URL (Cloudflare Worker)",beKey:"รหัสทีม (Team key)",beSave:"บันทึกและโหลดใหม่",beOn:"เชื่อมต่อแล้ว — แชร์ข้อมูลและ AI อ่านไฟล์ทำงาน",beOff:"ยังไม่เชื่อมต่อ — ข้อมูลเก็บในเครื่องนี้"});
 Object.assign(X.zh,{beTitle:"连接后端",beUrl:"后端地址 (Cloudflare Worker)",beKey:"团队密钥",beSave:"保存并重新加载",beOn:"已连接 — 数据共享与 AI 读取可用",beOff:"未连接 — 数据仅保存在本机"});
 Object.assign(X.en,{beTitle:"Connect backend",beUrl:"Backend URL (Cloudflare Worker)",beKey:"Team key",beSave:"Save & reload",beOn:"Connected — shared data and AI reading enabled",beOff:"Not connected — data stays on this device"});
+Object.assign(X.th,{delBtn:"ลบ",delSure:"แตะอีกครั้งเพื่อยืนยันลบ",delDone:"ลบแล้ว"});Object.assign(X.zh,{delBtn:"删除",delSure:"再点一次确认删除",delDone:"已删除"});Object.assign(X.en,{delBtn:"Delete",delSure:"Tap again to confirm",delDone:"Deleted"});
 for(const l in X){const c=X[l].cleaning;delete X[l].cleaning;Object.assign(T[l],X[l]);T[l].cats.cleaning=c}
 
 let S={lang:"th",tab:"home",role:null,cat:"all",q:"",sort:"new",rates:{CNY:4.9,USD:35},factor:1.2,star:{},open:null,queue:[],review:[],fields:new Set(),vendors:["Gelunduo (Kelso)","Yiwu Vendor A","Yiwu Vendor B"],vendor:"Gelunduo (Kelso)",vfs:new Set(),cats:new Set()};
@@ -266,8 +268,8 @@ const snapDocs=sn=>{const out=[];const ds=sn&&(sn.docs||(sn.forEach?null:null));
   if(!DB)return;
   let t1=setTimeout(()=>{},0);
   try{
-    DB.collection("requests").onSnapshot(sn=>{const a=snapDocs(sn);S.requests=a.sort((x,y)=>(y.id||0)-(x.id||0));S.dbLive=true;if(!document.activeElement||!/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)||document.activeElement.id==="q")render()});
-    DB.collection("offers").onSnapshot(sn=>{const a=snapDocs(sn),imgs={};P.filter(p=>p.src==="Offer").forEach(p=>imgs[p.id]=p.img);P=P.filter(p=>p.src!=="Offer");a.forEach(o=>{o.img=imgs[o.id]||null;P.push(o)});if(!document.activeElement||!/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName))render()});
+    DB.collection("requests").onSnapshot(sn=>{const a=snapDocs(sn).filter(o=>!o.deleted);S.requests=a.sort((x,y)=>(y.id||0)-(x.id||0));S.dbLive=true;if(!document.activeElement||!/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)||document.activeElement.id==="q")render()});
+    DB.collection("offers").onSnapshot(sn=>{const a=snapDocs(sn).filter(o=>!o.deleted),imgs={};P.filter(p=>p.src==="Offer").forEach(p=>imgs[p.id]=p.img);P=P.filter(p=>p.src!=="Offer");a.forEach(o=>{o.img=imgs[o.id]||null;P.push(o)});if(!document.activeElement||!/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName))render()});
   }catch(_){}
 })();
 function newOf(){return {name:"",sku:"",cat:"",fob:"",cur:"CNY",moq:"",lead:"",note:"",img:null,reqId:null}}
@@ -300,6 +302,19 @@ const gcls=g=>g==null?"g-na":g>=30?"g-ok":g>=20?"g-warn":"g-bad";
 const gtxt=g=>g==null?"—":g.toFixed(1)+"%";
 const money=n=>n==null?"—":Math.round(n).toLocaleString("en-US");
 const nm=p=>p[S.lang]||p.th;
+const delBtn=(k,id,cls)=>{const key=k+":"+id,arm=S.delArm===key;return `<button class="btn del ${arm?"arm":""} ${cls||""}" data-del="${key}">${arm?"⚠ "+t("delSure"):"🗑 "+t("delBtn")}</button>`};
+function doDel(key){
+  const i=key.indexOf(":"),k=key.slice(0,i),id=key.slice(i+1);
+  if(S.delArm!==key){S.delArm=key;render();setTimeout(()=>{if(S.delArm===key){S.delArm=null;render()}},4000);return}
+  S.delArm=null;const same=x=>String(x.id)===id;
+  if(k==="p"||k==="o"){const p=P.find(same);P=P.filter(x=>!same(x));delete S.star[id];delete S.exp[id];delete S.exp["o"+id];delete S.exp["f"+id];save();
+    if(p&&p.src==="Offer"){if(DB){try{DB.doc("offers/"+id).set({id:p.id,deleted:true}).catch(()=>{})}catch(_){}}else lsSave()}}
+  else if(k==="r"){const r=S.requests.find(same);S.requests=S.requests.filter(x=>!same(x));delete S.exp["r"+id];
+    if(r){if(DB){try{DB.doc("requests/"+id).set({id:r.id,deleted:true}).catch(()=>{})}catch(_){}}else lsSave()}}
+  else if(k==="q"){S.queue=S.queue.filter(x=>!same(x))}
+  else if(k==="v"){S.review=S.review.filter(x=>!same(x))}
+  toast(t("delDone"));render();
+}
 const toast=m=>{const e=$("#toast");e.textContent=m;e.classList.add("show");clearTimeout(toast.h);toast.h=setTimeout(()=>e.classList.remove("show"),1400)};
 
 function filtered(){
@@ -318,7 +333,7 @@ function moqLine(p){
 }
 function rowHtml(p){
   const o=S.exp[p.id];
-  return `<div class="dtr ${o?"open":""}" data-row="${p.id}"><input type="checkbox" data-star="${p.id}" ${S.star[p.id]?"checked":""}><div class="th2">${p.img?`<img src="${p.img}" alt="">`:"📄"}</div><div><div class="nm">${esc(nm(p))}</div><div class="sb">${esc(p.sku||"")}${p.sku&&p.vendor?" · ":""}${esc(p.vendor||"")}${p.ver?"":" · "+(p.src==="Offer"?"📤":"✨")}</div></div><div class="n ${p.fob?"":"need"}">${p.fob?sym(p)+p.fob:"—"}</div><div class="n">${p.moq?money(p.moq):"—"}</div><div class="ch">›</div></div>${o?`<div class="dd">${card(p,true)}</div>`:""}`;
+  return `<div class="dtr ${o?"open":""}" data-row="${p.id}"><input type="checkbox" data-star="${p.id}" ${S.star[p.id]?"checked":""}><div class="th2">${p.img?`<img src="${p.img}" alt="">`:"📄"}</div><div><div class="nm">${esc(nm(p))}</div><div class="sb">${esc(p.sku||"")}${p.sku&&p.vendor?" · ":""}${esc(p.vendor||"")}${p.ver?"":" · "+(p.src==="Offer"?"📤":"✨")}</div></div><div class="n ${p.fob?"":"need"}">${p.fob?sym(p)+p.fob:"—"}</div><div class="n">${p.moq?money(p.moq):"—"}</div><div class="ch">›</div></div>${o?`<div class="dd">${card(p,true)}<div class="btnrow">${delBtn("p",p.id)}</div></div>`:""}`;
 }
 function card(p,inner){
   const g=gpOf(p.sale,p);
@@ -368,7 +383,7 @@ function vImport(){
 }
 function qHtml(q){
   const st=q.err?"⚠ "+t("xErr")+": "+esc(q.err):q.pct>=100?t("done").replace("{n}",q.n):q.real?(q.pct<40?t("xRead"):q.pct<75?t("xMap"):t("xImg")):q.pct<35?t("reading"):q.pct<70?t("detect"):t("translate");
-  return `<div class="q" data-q="${q.id}"><div class="qt"><b>${esc(q.name)}</b><small>${Math.min(100,Math.round(q.pct))}%</small></div><div class="bar"><i style="width:${q.pct}%"></i></div><small>${st}</small></div>`;
+  return `<div class="q" data-q="${q.id}"><div class="qt"><b>${esc(q.name)}</b><small>${Math.min(100,Math.round(q.pct))}%</small></div><div class="bar"><i style="width:${q.pct}%"></i></div><small>${st}</small><div>${delBtn("q",q.id,"qdel")}</div></div>`;
 }
 async function exportXlsx(){
   const a=P.filter(p=>S.star[p.id]);if(!a.length)return;
@@ -446,7 +461,7 @@ function vHomeVendor(){
   <div class="btnrow"><button class="btn" data-role="">← ${t("back")}</button></div>`;
 }
 function offerTable(a){
-  return `<div class="dt"><div class="dth c5"><span></span><span>${t("items")}</span><span>FOB</span><span>MOQ</span><span></span></div>${a.map(p=>{const o=S.exp["o"+p.id];return `<div class="dtr c5 ${o?"open":""}" data-row="o${p.id}"><div class="th2">${p.img?`<img src="${p.img}" alt="">`:"📦"}</div><div><div class="nm">${esc(nm(p))}</div><div class="sb">${esc(p.sku||"")}${p.sku?" · ":""}${p.ver?"✔ "+t("stOk"):"⏳ "+t("stWait")}</div></div><div class="n">${p.fob?sym(p)+p.fob:"—"}</div><div class="n">${p.moq?money(p.moq):"—"}</div><div class="ch">›</div></div>${o?`<div class="dd"><div class="tags"><span class="tag">${esc(t("cats")[p.cat]||p.cat)}</span><span class="tag ${p.ver?"ex":"ai"}">${p.ver?"✔ "+t("stOk"):"⏳ "+t("stWait")}</span></div>${(p.extra||[]).map(e=>`<div class="sr"><span>${esc(e.k)}</span><b>${esc(e.v)}</b></div>`).join("")}${(p.hist&&p.hist.fob?p.hist.fob:[]).map(h=>`<div class="sr"><span>FOB · ${esc(h.date||"")}</span><b>${esc(h.v)}</b></div>`).join("")}</div>`:""}`}).join("")}</div>`;
+  return `<div class="dt"><div class="dth c5"><span></span><span>${t("items")}</span><span>FOB</span><span>MOQ</span><span></span></div>${a.map(p=>{const o=S.exp["o"+p.id];return `<div class="dtr c5 ${o?"open":""}" data-row="o${p.id}"><div class="th2">${p.img?`<img src="${p.img}" alt="">`:"📦"}</div><div><div class="nm">${esc(nm(p))}</div><div class="sb">${esc(p.sku||"")}${p.sku?" · ":""}${p.ver?"✔ "+t("stOk"):"⏳ "+t("stWait")}</div></div><div class="n">${p.fob?sym(p)+p.fob:"—"}</div><div class="n">${p.moq?money(p.moq):"—"}</div><div class="ch">›</div></div>${o?`<div class="dd"><div class="tags"><span class="tag">${esc(t("cats")[p.cat]||p.cat)}</span><span class="tag ${p.ver?"ex":"ai"}">${p.ver?"✔ "+t("stOk"):"⏳ "+t("stWait")}</span></div>${(p.extra||[]).map(e=>`<div class="sr"><span>${esc(e.k)}</span><b>${esc(e.v)}</b></div>`).join("")}${(p.hist&&p.hist.fob?p.hist.fob:[]).map(h=>`<div class="sr"><span>FOB · ${esc(h.date||"")}</span><b>${esc(h.v)}</b></div>`).join("")}<div class="btnrow">${delBtn("o",p.id)}</div></div>`:""}`}).join("")}</div>`;
 }
 function vOffer(){
   const o=S.of,rq=o.reqId?S.requests.find(r=>r.id===o.reqId):null;
@@ -490,11 +505,11 @@ function reqCard(r,inner){
 function hpOffers(){
   const a=P.filter(p=>p.src==="Offer").sort((x,y)=>(y.t||0)-(x.t||0));
   if(!a.length)return `<div class="empty">📤<br>${t("noOffer")}</div>`;
-  return `<div class="sm" style="font-size:11.5px;color:var(--mut);margin-bottom:8px">${t("offerList")} (${a.length})</div><div class="dt"><div class="dth c5"><span></span><span>${t("items")}</span><span>FOB</span><span>MOQ</span><span></span></div>${a.map(p=>{const o=S.exp["f"+p.id],rq=p.reqId&&S.requests.find(r=>r.id===p.reqId);return `<div class="dtr c5 ${o?"open":""}" data-row="f${p.id}"><div class="th2">${p.img?`<img src="${p.img}" alt="">`:"📦"}</div><div><div class="nm">${esc(nm(p))}</div><div class="sb">${esc(p.vendor||"")} · ${p.ver?"✔ "+t("stOk"):"⏳ "+t("stWait")}</div></div><div class="n">${p.fob?sym(p)+p.fob:"—"}</div><div class="n">${p.moq?money(p.moq):"—"}</div><div class="ch">›</div></div>${o?`<div class="dd">${rq?`<div class="note" style="margin:6px 0">📨 ${t("linkedReq")}: <b>${esc(rq.title)}</b> <button class="btn" style="padding:4px 10px" data-golink="r:${rq.id}">${t("goTo")}</button></div>`:""}${card(p,true)}</div>`:""}`}).join("")}</div>`;
+  return `<div class="sm" style="font-size:11.5px;color:var(--mut);margin-bottom:8px">${t("offerList")} (${a.length})</div><div class="dt"><div class="dth c5"><span></span><span>${t("items")}</span><span>FOB</span><span>MOQ</span><span></span></div>${a.map(p=>{const o=S.exp["f"+p.id],rq=p.reqId&&S.requests.find(r=>r.id===p.reqId);return `<div class="dtr c5 ${o?"open":""}" data-row="f${p.id}"><div class="th2">${p.img?`<img src="${p.img}" alt="">`:"📦"}</div><div><div class="nm">${esc(nm(p))}</div><div class="sb">${esc(p.vendor||"")} · ${p.ver?"✔ "+t("stOk"):"⏳ "+t("stWait")}</div></div><div class="n">${p.fob?sym(p)+p.fob:"—"}</div><div class="n">${p.moq?money(p.moq):"—"}</div><div class="ch">›</div></div>${o?`<div class="dd">${rq?`<div class="note" style="margin:6px 0">📨 ${t("linkedReq")}: <b>${esc(rq.title)}</b> <button class="btn" style="padding:4px 10px" data-golink="r:${rq.id}">${t("goTo")}</button></div>`:""}${card(p,true)}<div class="btnrow">${delBtn("o",p.id)}</div></div>`:""}`}).join("")}</div>`;
 }
 function reqTable(a){
   const o=r=>S.exp["r"+r.id],l=r=>r.rows[r.rows.length-1];
-  return `<div class="dt"><div class="dth c4"><span>${t("items")}</span><span>FOB</span><span>MOQ</span><span></span></div>${a.map(r=>{const x=l(r);return `<div class="dtr c4 ${o(r)?"open":""}" data-row="r${r.id}"><div><div class="nm">${esc(r.title)}</div><div class="sb">${S.role!=="vendor"?esc(r.vendor)+" · ":""}${reqSt(r).replace(/<[^>]+>/g,"")}</div></div><div class="n">${x.fob!=null&&x.fob!==""?(x.cur==="USD"?"$":"¥")+x.fob:"—"}</div><div class="n">${x.moq?money(x.moq):"—"}</div><div class="ch">›</div></div>${o(r)?`<div class="dd">${reqCard(r,true)}</div>`:""}`}).join("")}</div>`;
+  return `<div class="dt"><div class="dth c4"><span>${t("items")}</span><span>FOB</span><span>MOQ</span><span></span></div>${a.map(r=>{const x=l(r);return `<div class="dtr c4 ${o(r)?"open":""}" data-row="r${r.id}"><div><div class="nm">${esc(r.title)}</div><div class="sb">${S.role!=="vendor"?esc(r.vendor)+" · ":""}${reqSt(r).replace(/<[^>]+>/g,"")}</div></div><div class="n">${x.fob!=null&&x.fob!==""?(x.cur==="USD"?"$":"¥")+x.fob:"—"}</div><div class="n">${x.moq?money(x.moq):"—"}</div><div class="ch">›</div></div>${o(r)?`<div class="dd">${reqCard(r,true)}<div class="btnrow">${delBtn("r",r.id)}</div></div>`:""}`}).join("")}</div>`;
 }
 function vReq(){
   const a=S.requests.filter(r=>r.vendor===S.vendor);
@@ -579,6 +594,7 @@ const cap=()=>document.body.style.setProperty('--x','');
 document.addEventListener("click",e=>{
   const rw=e.target.closest("[data-row]");if(rw&&!e.target.closest("input,label")){const id=rw.dataset.row;S.exp[id]=!S.exp[id];render();return}
   const b=e.target.closest("button,.drop");if(!b)return;
+  if(b.dataset.del){doDel(b.dataset.del);return}
   if(b.dataset.l){S.lang=b.dataset.l;save();render();if(S.open)openSheet(S.open)}
   else if(b.dataset.t){S.tab=b.dataset.t;render();scrollTo(0,0)}
   else if(b.dataset.selall){const a=filtered(),all=a.every(p=>S.star[p.id]);a.forEach(p=>{all?delete S.star[p.id]:S.star[p.id]=1});save();render()}
@@ -680,7 +696,7 @@ function revHtml(r){
       else{const n=it.n;line=`${n.img?`<img src="${n.img}" alt="" style="width:46px;height:46px;object-fit:contain;border:1px solid var(--line);border-radius:8px;margin-right:6px;vertical-align:middle">`:""}${esc(n.th)} · ${esc(n.sku)} · FOB ${SYM[n.cur||"CNY"]||n.cur||""}${n.fob??"—"}${n.curGuess?"?":""}${n.moq?" · MOQ "+money(n.moq):""}${n.sale?" · ฿"+money(n.sale):""} <span class="nf">${t("nf")}</span>${n.extras&&n.extras.length?`<div class="sm">✨ +${n.extras.length}: ${esc(n.extras.slice(0,5).map(e=>e[0]).join(", "))}${n.extras.length>5?"…":""}</div>`:""}`;btn=a("use",t("create"),1)+a("skip",t("skip"))}
       return `<div class="ri ${st?"done":""}"><div>${line}</div>${st?`<small>${t({applied:"applied",skipped:"skipped",kept:"kept"}[it.st])}</small>`:`<div class="bt">${btn}</div>`}</div>`}).join("")+`</div>`}).join("");
   const pend=r.items.some(i=>i.st==="pending"&&i.kind!=="conflict");
-  return `<div class="rv"><h4>📄 ${esc(r.name)}</h4><div class="sm">🏭 ${esc(r.vendor)}</div>${mism?`<div class="note" style="margin:8px 0">⚠ ${t("docVendor")}: <b>${esc(r.docVendor)}</b> · ${t("selVendor")}: <b>${esc(r.vendor)}</b><div class="btnrow"><button class="btn pri" data-rvv="${r.id}">${t("useDoc")}</button></div></div>`:""}<div class="sm">${esc(r.type)} · ${r.date} · ${t("rvSum").replace("{m}",m).replace("{f}",f).replace("{c}",c)}</div>${body}${pend?`<div class="btnrow"><button class="btn pri" data-rvall="${r.id}">✔ ${t("applyAll")}</button></div>`:""}</div>`;
+  return `<div class="rv"><h4>📄 ${esc(r.name)}</h4><div class="sm">🏭 ${esc(r.vendor)}</div>${mism?`<div class="note" style="margin:8px 0">⚠ ${t("docVendor")}: <b>${esc(r.docVendor)}</b> · ${t("selVendor")}: <b>${esc(r.vendor)}</b><div class="btnrow"><button class="btn pri" data-rvv="${r.id}">${t("useDoc")}</button></div></div>`:""}<div class="sm">${esc(r.type)} · ${r.date} · ${t("rvSum").replace("{m}",m).replace("{f}",f).replace("{c}",c)}</div>${body}${pend?`<div class="btnrow"><button class="btn pri" data-rvall="${r.id}">✔ ${t("applyAll")}</button></div>`:""}<div class="btnrow">${delBtn("v",r.id)}</div></div>`;
 }
 function pushHist(p,f,v,r){p.hist[f]=p.hist[f]||(p[f]!=null?[{v:p[f],src:t("manual"),date:"—"}]:[]);if(!p.hist[f].some(h=>h.v===v&&h.src===r.name))p.hist[f].push({v,src:r.name+" ("+r.type+")",date:r.date})}
 function doAct(id,ix,act){
