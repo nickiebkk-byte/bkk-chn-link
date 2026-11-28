@@ -540,7 +540,7 @@ const save=()=>{try{localStorage.setItem("bcl",JSON.stringify({lang:S.lang,star:
   const base=c.url.replace(/\/+$/,""),H={"content-type":"application/json","x-team-key":c.key||""};
   window.CHN_BASE=base;window.CHN_KEY=c.key||"";
   const api=(p,o)=>fetch(base+p,Object.assign({headers:H},o)).then(async r=>{if(!r.ok){let d="";try{const j=await r.json();d=(j.detail||j.error||"")+""}catch(_){}throw new Error("HTTP "+r.status+(d?" · "+d.slice(0,160):""))}return r.json()});
-  const db={collection:name=>({onSnapshot:cb=>{let stop=false,last="";const tick=async()=>{try{const r=await api("/api/docs/"+name);const j=JSON.stringify(r.docs);if(j!==last){last=j;cb({docs:r.docs.map(d=>({data:()=>d}))})}}catch(_){}if(!stop)setTimeout(tick,4000)};tick();return()=>{stop=true}}}),
+  const db={collection:name=>({onSnapshot:cb=>{let stop=false,since=0,first=true;const m=new Map();const tick=async()=>{try{const r=await api("/api/docs/"+name+"?since="+since);since=r.since||since;if(r.docs.length||first){first=false;r.docs.forEach(d=>m.set(String(d.id),d));cb({docs:[...m.values()].map(d=>({data:()=>d}))})}}catch(_){}if(!stop)setTimeout(tick,4000)};tick();return()=>{stop=true}}}),
     doc:path=>({set:async v=>{const q=path.split("/");await api("/api/docs/"+q[0]+"/"+q[1],{method:"PUT",body:JSON.stringify(v)})}})};
   const b64=b=>new Promise(r=>{const f=new FileReader();f.onload=()=>r(String(f.result).split(",")[1]);f.readAsDataURL(b)});
   const sample=async()=>({});sample.limits=async()=>({images:true});
@@ -554,7 +554,7 @@ const clean=o=>JSON.parse(JSON.stringify(o));
 const lsSave=()=>{try{localStorage.setItem("bkkcl1",JSON.stringify({r:S.requests,o:P.filter(p=>p.src==="Offer").map(p=>Object.assign({},p,{img:null}))}))}catch(_){}};
 function lsLoad(){try{const d=JSON.parse(localStorage.getItem("bkkcl1")||"null");if(d){if(d.r&&d.r.length)S.requests=d.r;(d.o||[]).forEach(o=>{if(!P.some(p=>p.id===o.id))P.push(o)})}}catch(_){}}
 const dbReq=r=>{if(!DB){lsSave();return}try{DB.doc("requests/"+r.id).set(clean(r)).catch(()=>{})}catch(_){}};
-const dbOffer=p=>{if(p.src!=="Offer")return;if(!DB){lsSave();return}try{const o=clean(p);delete o.img;DB.doc("offers/"+p.id).set(o).catch(()=>{})}catch(_){}};
+const dbOffer=p=>{if(p.src!=="Offer"&&!p.imp)return;if(!DB){lsSave();return}try{const o=clean(p);if(!p.imp)delete o.img;DB.doc((p.imp?"products/":"offers/")+p.id).set(o).catch(e=>toast(e&&e.message||"save failed"))}catch(_){}};
 const snapDocs=sn=>{const out=[];const ds=sn&&(sn.docs||(sn.forEach?null:null));if(ds){ds.forEach(d=>{const v=typeof d.data==="function"?d.data():d;if(v)out.push(v)})}else if(sn&&sn.forEach){sn.forEach(d=>{const v=typeof d.data==="function"?d.data():d;if(v)out.push(v)})}return out};
 (async()=>{
   try{DB=await claude.use("db")}catch(_){}
@@ -562,6 +562,7 @@ const snapDocs=sn=>{const out=[];const ds=sn&&(sn.docs||(sn.forEach?null:null));
   let t1=setTimeout(()=>{},0);
   try{
     DB.collection("requests").onSnapshot(sn=>{const a=snapDocs(sn).filter(o=>!o.deleted);S.requests=a.sort((x,y)=>(y.id||0)-(x.id||0));S.dbLive=true;if(!document.activeElement||!/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)||document.activeElement.id==="q")render()});
+    DB.collection("products").onSnapshot(sn=>{const a=snapDocs(sn).filter(o=>!o.deleted);P=P.filter(p=>!p.imp);a.forEach(o=>{o.imp=true;try{ensureCat(o.cat);(o.extra||[]).forEach(e=>S.fields.add(e.k))}catch(_){}P.push(o)});if(!document.activeElement||!/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName))render()});
     DB.collection("offers").onSnapshot(sn=>{const a=snapDocs(sn).filter(o=>!o.deleted),imgs={};P.filter(p=>p.src==="Offer").forEach(p=>imgs[p.id]=p.img);P=P.filter(p=>p.src!=="Offer");a.forEach(o=>{o.img=imgs[o.id]||null;P.push(o)});if(!document.activeElement||!/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName))render()});
   }catch(_){}
 })();
@@ -601,7 +602,7 @@ function doDel(key){
   if(S.delArm!==key){S.delArm=key;render();setTimeout(()=>{if(S.delArm===key){S.delArm=null;render()}},4000);return}
   S.delArm=null;const same=x=>String(x.id)===id;
   if(k==="p"||k==="o"){const p=P.find(same);P=P.filter(x=>!same(x));delete S.star[id];delete S.exp[id];delete S.exp["o"+id];delete S.exp["f"+id];save();
-    if(p&&p.src==="Offer"){if(DB){try{DB.doc("offers/"+id).set({id:p.id,deleted:true}).catch(()=>{})}catch(_){}}else lsSave()}}
+    if(p&&(p.src==="Offer"||p.imp)){if(DB){try{DB.doc((p.imp?"products/":"offers/")+id).set({id:p.id,vendor:p.vendor,deleted:true}).catch(()=>{})}catch(_){}}else lsSave()}}
   else if(k==="r"){const r=S.requests.find(same);S.requests=S.requests.filter(x=>!same(x));delete S.exp["r"+id];
     if(r){if(DB){try{DB.doc("requests/"+id).set({id:r.id,deleted:true}).catch(()=>{})}catch(_){}}else lsSave()}}
   else if(k==="q"){S.queue=S.queue.filter(x=>!same(x))}
@@ -1037,13 +1038,14 @@ function revHtml(r){
   return `<div class="rv"><h4><i class=i-file></i> ${esc(r.name)}</h4><div class="sm"><i class=i-globe></i> ${esc(r.vendor)}</div>${mism?`<div class="note" style="margin:8px 0"><i class=i-notif></i> ${t("docVendor")}: <b>${esc(r.docVendor)}</b> · ${t("selVendor")}: <b>${esc(r.vendor)}</b><div class="btnrow"><button class="btn pri" data-rvv="${r.id}">${t("useDoc")}</button></div></div>`:""}<div class="sm">${esc(r.type)} · ${r.date} · ${t("rvSum").replace("{m}",m).replace("{f}",f).replace("{c}",c)}</div>${body}${pend?`<div class="btnrow"><button class="btn pri" data-rvall="${r.id}"><i class=i-shield></i> ${t("applyAll")}</button></div>`:""}<div class="btnrow">${delBtn("v",r.id)}</div></div>`;
 }
 function pushHist(p,f,v,r){p.hist[f]=p.hist[f]||(p[f]!=null?[{v:p[f],src:t("manual"),date:"—"}]:[]);if(!p.hist[f].some(h=>h.v===v&&h.src===r.name))p.hist[f].push({v,src:r.name+" ("+r.type+")",date:r.date})}
-function doAct(id,ix,act){
+function doAct(id,ix,act){doAct0(id,ix,act);try{const r=S.review.find(x=>x.id==id),it=r&&r.items[ix];if(!it||it.st==="pending"||it.st==="skipped")return;const p=it.type==="newprod"?P[P.length-1]:P.find(x=>x.id===it.pid);if(p&&p.imp)dbOffer(p)}catch(_){}}
+function doAct0(id,ix,act){
   const r=S.review.find(x=>x.id==id),it=r.items[ix];if(!it||it.st!=="pending")return;
   if(act==="skip"){it.st="skipped"}
   else if(it.type==="num"){const p=P.find(x=>x.id===it.pid);pushHist(p,it.field,it.val,r);if(act==="use"){p[it.field]=it.val;if(it.field==="fob"&&it.cur)p.cur=it.cur;it.st="applied"}else it.st="kept"}
   else if(it.type==="extra"){const p=P.find(x=>x.id===it.pid);p.extra.push({k:it.k,v:it.v,src:r.name});S.fields.add(it.k);it.st="applied"}
-  else if(it.type==="newprod"){const n=it.n,i=++uid;const src=r.name+" ("+r.type+")";const H={};[["fob",n.fob],["moq",n.moq],["sale",n.sale],["per",n.per]].forEach(([f,v])=>{if(v!=null)H[f]=[{v,src,date:r.date}]});
-    P.push({id:i,th:n.th,zh:n.zh||"",en:n.en,sku:n.sku,page:n.page,vendor:r.vendor,cat:n.cat?ensureCat(n.cat):"cleaning",src:r.type,cur:n.cur||"CNY",fob:n.fob,moq:n.moq,shop:null,hp:null,vd:null,sale:n.sale||null,per:n.per===undefined?undefined:n.per,mat:n.mat,img:n.img||null,c:"#f3e8c8",feats:[],ver:false,t:i,conf:{},hist:H,extra:(n.extras||[]).map(([k,v])=>({k,v,src:r.name}))});(n.extras||[]).forEach(([k])=>S.fields.add(k));it.st="applied"}
+  else if(it.type==="newprod"){const n=it.n,i=Date.now()*10+(uid++%10);const src=r.name+" ("+r.type+")";const H={};[["fob",n.fob],["moq",n.moq],["sale",n.sale],["per",n.per]].forEach(([f,v])=>{if(v!=null)H[f]=[{v,src,date:r.date}]});
+    P.push({id:i,th:n.th,zh:n.zh||"",en:n.en,sku:n.sku,page:n.page,vendor:r.vendor,cat:n.cat?ensureCat(n.cat):"cleaning",src:r.type,cur:n.cur||"CNY",fob:n.fob,moq:n.moq,shop:null,hp:null,vd:null,sale:n.sale||null,per:n.per===undefined?undefined:n.per,mat:n.mat,img:n.img||null,c:"#f3e8c8",imp:true,feats:[],ver:false,t:i,conf:{},hist:H,extra:(n.extras||[]).map(([k,v])=>({k,v,src:r.name}))});(n.extras||[]).forEach(([k])=>S.fields.add(k));it.st="applied"}
 }
 function srcOf(n){n=n.toLowerCase();return /\.pdf$/.test(n)?"PDF":/\.pptx?$/.test(n)?"PPT":/\.(xlsx?|csv)$/.test(n)?"Excel":"Image"}
 function startJob(name,sc,isCat){

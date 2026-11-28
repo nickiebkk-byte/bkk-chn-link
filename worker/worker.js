@@ -5,7 +5,7 @@
 // Auth (header x-team-key):
 //   • TEAM_KEY            -> admin (full access, can create / revoke per-user keys)
 //   • a key from `users`  -> role "homepro" (full data) or "vendor" (only its own vendor's data)
-const COLS = new Set(["requests", "offers"]);
+const COLS = new Set(["requests", "offers", "products"]);
 let ready = false;
 
 async function ensureSchema(env) {
@@ -154,10 +154,12 @@ export default {
         const isVendor = me.role === "vendor";
         if (isVendor && !me.vendor) return json({ error: "forbidden" }, 403);
         if (req.method === "GET" && p.length === 3) {
-          const r = await env.DB.prepare("SELECT data FROM docs WHERE col=?1 ORDER BY updated DESC LIMIT 1000").bind(p[2]).all();
-          let docs = (r.results || []).map((x) => JSON.parse(x.data));
+          const since = Number(url.searchParams.get("since")) || 0;
+          const r = await env.DB.prepare("SELECT data,updated FROM docs WHERE col=?1 AND updated>?2 ORDER BY updated ASC LIMIT 3000").bind(p[2], since).all();
+          const rows = r.results || [];
+          let docs = rows.map((x) => JSON.parse(x.data));
           if (isVendor) docs = docs.filter((d) => d && d.vendor === me.vendor);
-          return json({ docs });
+          return json({ docs, since: rows.length ? rows[rows.length - 1].updated : since });
         }
         if (req.method === "PUT" && p.length === 4) {
           const body = await req.text();
