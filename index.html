@@ -553,6 +553,7 @@ const save=()=>{try{localStorage.setItem("bcl",JSON.stringify({lang:S.lang,star:
   let c=null;try{c=JSON.parse(localStorage.getItem("chn_api")||"null")}catch(_){}
   window.CHN_SAME=/\.workers\.dev$/.test(location.hostname);
   if(window.CHN_SAME)c=Object.assign({},c,{url:location.origin});
+  if(!c||!c.url)c=Object.assign({},c,{url:"https://bkk-chin-link.nickiebkk.workers.dev"});
   if(window.claude||!c||!c.url)return;
   const base=c.url.replace(/\/+$/,""),H={"content-type":"application/json","x-team-key":c.key||""};
   window.CHN_BASE=base;window.CHN_KEY=c.key||"";
