@@ -8,7 +8,7 @@
 // OPEN_MODE = true  -> no login: anyone with the link can use the app (guest access, AI allowed).
 // Set to false to require accounts / keys again (everything for sign-in is still in place).
 const OPEN_MODE = true;
-const COLS = new Set(["requests", "offers", "products"]);
+const COLS = new Set(["requests", "offers", "products", "files", "fchunks"]);
 let ready = false;
 
 async function ensureSchema(env) {
@@ -175,6 +175,23 @@ export default {
           return json({ ok: true });
         }
         return json({ error: "not found" }, 404);
+      }
+
+      // ---- stored files (uploaded originals; bytes kept as base64 chunks in D1) ----
+      if ((p[1] === "fget" && req.method === "GET") || (p[1] === "fdel" && req.method === "POST")) {
+        const fid = decodeURIComponent(p[2] || "");
+        if (!/^[A-Za-z0-9]+$/.test(fid)) return json({ error: "bad id" }, 400);
+        const mrow = await env.DB.prepare("SELECT data FROM docs WHERE col='files' AND id=?1").bind(fid).first();
+        if (!mrow) return json({ error: "not found" }, 404);
+        const meta = JSON.parse(mrow.data) || {};
+        if (me.role === "vendor" && meta.vendor !== me.vendor) return json({ error: "forbidden" }, 403);
+        if (p[1] === "fdel") {
+          await env.DB.prepare("DELETE FROM docs WHERE col='fchunks' AND id LIKE ?1").bind(fid + "_%").run();
+          return json({ ok: true });
+        }
+        const rs = await env.DB.prepare("SELECT data FROM docs WHERE col='fchunks' AND id LIKE ?1").bind(fid + "_%").all();
+        const parts = (rs.results || []).map((x) => JSON.parse(x.data)).sort((a, b) => a.i - b.i);
+        return json({ name: meta.name, type: meta.type, chunks: parts.map((x) => x.d) });
       }
 
       // ---- shared documents ----

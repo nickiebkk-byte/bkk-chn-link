@@ -806,9 +806,9 @@ function vRole(){
 function fxBar(){return `<div class="fxbar"><div class="row"><label style="display:none"></label><label>${t("fxCny")}<input id="fxCny" type="number" inputmode="decimal" step="0.01" value="${S.rates.CNY}"></label><label>${t("fxFee")}<input id="fxFee" type="number" inputmode="decimal" step="0.1" value="${+((S.factor-1)*100).toFixed(2)}"></label></div><small>Landed = FOB (¥) × CNY→฿ × (1 + fee%) · ${t("fxBar")}</small></div>`}
 function navHtml(){
   const vd=S.role==="vendor";
-  const items=vd?[["v-offer","<i class=i-upload></i>","nvO"],["v-req","<i class=i-download></i>","nvR"],["v-upload","<i class=i-file></i>","nvU"]]:[["products","<i class=i-search></i>","nvS"],["req","<i class=i-mail></i>","nvR"],["offers","<i class=i-upload></i>","nvO"],["import","<i class=i-file></i>","nvU"]];
+  const items=vd?[["v-offer","<i class=i-upload></i>","nvO"],["v-req","<i class=i-download></i>","nvR"],["v-upload","<i class=i-file></i>","nvU"],["files","<i class=i-note></i>","nvF"]]:[["products","<i class=i-search></i>","nvS"],["req","<i class=i-mail></i>","nvR"],["offers","<i class=i-upload></i>","nvO"],["import","<i class=i-file></i>","nvU"],["files","<i class=i-note></i>","nvF"]];
   const dr=P.filter(p=>!p.ver&&p.src!=="Offer").length,of=P.filter(p=>!p.ver&&p.src==="Offer").length,rq=S.requests.filter(r=>r.vendor===S.vendor&&r.status==="open").length;
-  const full={nvS:"srchTab",nvO:"hpOffers",nvU:"vUpload"};
+  const full={nvS:"srchTab",nvO:"hpOffers",nvU:"vUpload",nvF:"nvF"};
   return items.map(([k,ic,l])=>`<button data-t="${k}" title="${esc(t(k==="req"?"rqTab":k==="v-offer"?"vOffer":k==="v-req"?"vReq":full[l]))}" class="${S.tab===k||(k==="v-upload"&&S.tab==="v-upload")?"on":""}"><span>${ic}</span>${t(l)}${k==="import"&&dr?`<em class="badge">${dr}</em>`:""}${k==="offers"&&of?`<em class="badge">${of}</em>`:""}${k==="v-req"&&rq?`<em class="badge">${rq}</em>`:""}</button>`).join("");
 }
 const venSel=()=>`<label class="f"><b style="color:var(--ink);font-size:14px"><i class=i-globe></i> ${t("company")}</b><select id="vco" style="width:100%;margin-top:4px;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--card)">${S.vendors.map(v=>`<option value="${esc(v)}" ${S.vendor===v?"selected":""}>${esc(v)}</option>`).join("")}</select></label>`;
@@ -945,7 +945,7 @@ function render(){
   document.querySelectorAll("#lang button").forEach(b=>b.classList.toggle("on",b.dataset.l===S.lang));
   $("#nav").innerHTML=navHtml();
   const ae=document.activeElement,keep=ae&&/^(q|fx\w+|rsale[\d_]+)$/.test(ae.id)?ae.id:null;
-  $("#main").innerHTML=(S.role==="homepro"?fxBar():"")+(!S.role?vRole():S.tab==="home"?vHome():(S.tab==="products"?vProducts():S.tab==="import"?vImport():S.tab==="short"?vShort():S.tab==="compare"?vCompare():S.tab==="req"?hpReq():S.tab==="offers"?hpOffers():S.tab==="v-offer"?vOffer():S.tab==="v-req"?vReq():vImport()))+selBar();
+  $("#main").innerHTML=(S.role==="homepro"?fxBar():"")+(!S.role?vRole():S.tab==="home"?vHome():(S.tab==="products"?vProducts():S.tab==="import"?vImport():S.tab==="files"?vFiles():S.tab==="short"?vShort():S.tab==="compare"?vCompare():S.tab==="req"?hpReq():S.tab==="offers"?hpOffers():S.tab==="v-offer"?vOffer():S.tab==="v-req"?vReq():vImport()))+selBar();
   document.querySelector("nav").style.display=S.role?"flex":"none";document.body.classList.toggle("onhome",!S.role||S.tab==="home");
   $("#rb").textContent=S.role?(S.role==="homepro"?"HOMEPRO":"VENDOR"):"";
   if(keep){const q=document.getElementById(keep);if(q){q.focus();try{q.setSelectionRange(q.value.length,q.value.length)}catch(_){}}}
@@ -1120,7 +1120,7 @@ function startJob(name,sc,isCat){
   },320);
   render();
 }
-function handleFiles(files){[...files].forEach(f=>{if(/\.xlsx$/i.test(f.name))startXlsx(f);else if(/\.(pdf|pptx|ppt|jpe?g|png|webp|gif)$/i.test(f.name)||/^image\//.test(f.type))startAI(f);else if(/cat|แคตตาล็อก/i.test(f.name))startJob(f.name,null,true);else startJob(f.name,SC[scN++%SC.length],false)})}
+function handleFiles(files){[...files].forEach(f=>{try{fArchive(f,S.vendor,"")}catch(_){}if(/\.xlsx$/i.test(f.name))startXlsx(f);else if(/\.(pdf|pptx|ppt|jpe?g|png|webp|gif)$/i.test(f.name)||/^image\//.test(f.type))startAI(f);else if(/cat|แคตตาล็อก/i.test(f.name))startJob(f.name,null,true);else startJob(f.name,SC[scN++%SC.length],false)})}
 
 /* ===== AI reader (real) ===== */
 let PDFJS=null;
@@ -1394,6 +1394,63 @@ function copyList(){
 S.booting=!!window.CHN_API;
 render();
 chnWho();
+</script>
+
+<script>
+/* ===== Files menu: keep uploaded originals, grouped by company + category ===== */
+Object.assign(T.th,{nvF:"ไฟล์",fTitle:"ไฟล์ที่อัปโหลด",fUp:"อัปโหลดไฟล์",fComp:"บริษัท",fCat:"หมวดหมู่",fCatPh:"เช่น ครัว / จัดเก็บ / เครื่องใช้ไฟฟ้า",fAll:"ทั้งหมด",fNone:"ยังไม่มีไฟล์",fDl:"ดาวน์โหลด",fDel:"ลบ",fEd:"แก้หมวดหมู่",fUncat:"ยังไม่จัดหมวด",fBusy:"กำลังบันทึกไฟล์…",fSaved:"บันทึกไฟล์แล้ว",fBig:"ไฟล์ใหญ่เกิน 20 MB",fNoDb:"ต้องเชื่อมต่อระบบหลังบ้านก่อน",fAsk:"ลบไฟล์นี้?",fNewCat:"หมวดหมู่ของไฟล์นี้",fPick:"เลือกไฟล์"});
+Object.assign(T.zh,{nvF:"文件",fTitle:"已上传文件",fUp:"上传文件",fComp:"公司",fCat:"类别",fCatPh:"如 厨房 / 收纳 / 小家电",fAll:"全部",fNone:"暂无文件",fDl:"下载",fDel:"删除",fEd:"修改类别",fUncat:"未分类",fBusy:"正在保存文件…",fSaved:"文件已保存",fBig:"文件超过 20 MB",fNoDb:"请先连接后台",fAsk:"删除此文件？",fNewCat:"此文件的类别",fPick:"选择文件"});
+Object.assign(T.en,{nvF:"Files",fTitle:"Uploaded files",fUp:"Upload files",fComp:"Company",fCat:"Category",fCatPh:"e.g. Kitchen / Storage / Appliances",fAll:"All",fNone:"No files yet",fDl:"Download",fDel:"Delete",fEd:"Edit category",fUncat:"Uncategorised",fBusy:"Saving file…",fSaved:"File saved",fBig:"File over 20 MB",fNoDb:"Connect the backend first",fAsk:"Delete this file?",fNewCat:"Category for this file",fPick:"Choose files"});
+S.files=[];S.fComp="all";S.fCatF="all";
+const fSize=n=>n>=1048576?(n/1048576).toFixed(1)+" MB":Math.max(1,Math.round(n/1024))+" KB";
+const fMine=()=>S.files.filter(f=>S.role!=="vendor"||f.vendor===S.vendor);
+function vFiles(){
+  const vd=S.role==="vendor",all=fMine(),cats=[...new Set(all.map(f=>f.cat||""))].sort(),comps=[...new Set(all.map(f=>f.vendor))].sort();
+  const sel=all.filter(f=>(S.fComp==="all"||f.vendor===S.fComp)&&(S.fCatF==="all"||(f.cat||"")===S.fCatF));
+  const gc={};sel.forEach(f=>{(gc[f.vendor]=gc[f.vendor]||{});(gc[f.vendor][f.cat||""]=gc[f.vendor][f.cat||""]||[]).push(f)});
+  const catOpts=[...new Set([...cats.filter(Boolean),...Object.values(T[S.lang].cats||{})])];
+  return `<div class="card"><h3 style="margin:0 0 8px"><i class=i-upload></i> ${t("fUp")}</h3>
+  <label class="f">${t("fComp")}<select id="fComp" style="width:100%;margin-top:4px;padding:11px;border-radius:12px;border:1px solid var(--line);background:var(--card)" ${vd?"disabled":""}>${S.vendors.map(v=>`<option value="${esc(v)}" ${S.vendor===v?"selected":""}>${esc(v)}</option>`).join("")}</select></label>
+  <label class="f" style="margin-top:8px">${t("fCat")}<input id="fCat" list="fCatL" placeholder="${t("fCatPh")}" style="width:100%;margin-top:4px"><datalist id="fCatL">${catOpts.map(c=>`<option value="${esc(c)}">`).join("")}</datalist></label>
+  <input type="file" id="fIn" multiple hidden>
+  <div class="btnrow"><button class="btn pri" data-fa="pick">${t("fPick")}</button></div></div>
+  <div class="card" style="margin-top:10px"><h3 style="margin:0 0 8px">${t("fTitle")} (${sel.length})</h3>
+  ${vd?"":`<div class="chips" style="margin-bottom:8px"><button class="chip ${S.fComp==="all"?"on":""}" data-fa="fcomp" data-v="all">${t("fAll")}</button>${comps.map(c=>`<button class="chip ${S.fComp===c?"on":""}" data-fa="fcomp" data-v="${esc(c)}">${esc(c)}</button>`).join("")}</div>`}
+  <div class="chips" style="margin-bottom:8px"><button class="chip ${S.fCatF==="all"?"on":""}" data-fa="fcat" data-v="all">${t("fAll")}</button>${cats.map(c=>`<button class="chip ${S.fCatF===c?"on":""}" data-fa="fcat" data-v="${esc(c)}">${esc(c||t("fUncat"))}</button>`).join("")}</div>
+  ${sel.length?Object.keys(gc).sort().map(v=>`<h4 style="margin:12px 0 4px"><i class=i-globe></i> ${esc(v)}</h4>`+Object.keys(gc[v]).sort().map(c=>`<div class="sm" style="font-size:13px;color:var(--mut);margin:6px 0 2px"><i class=i-bookmark></i> ${esc(c||t("fUncat"))}</div>`+gc[v][c].sort((a,b)=>(b.date||0)-(a.date||0)).map(f=>`<div class="dtr" style="display:block;padding:8px 0;border-top:1px solid var(--line)"><div class="nm" style="font-weight:600;white-space:normal;word-break:break-all">${esc(f.name)}</div><div class="sb" style="font-size:12px;color:var(--mut)">${fSize(f.size||0)} · ${new Date(f.date||0).toLocaleDateString()}</div><div class="btnrow" style="margin-top:6px"><button class="btn" data-fa="dl" data-id="${f.id}">⬇ ${t("fDl")}</button><button class="btn" data-fa="ed" data-id="${f.id}"><i class=i-edit></i> ${t("fEd")}</button><button class="btn" data-fa="del" data-id="${f.id}"><i class=i-del></i> ${t("fDel")}</button></div></div>`).join("")).join("")).join(""):`<div class="empty"><i class=i-note></i><br>${t("fNone")}</div>`}</div>`;
+}
+const fMeta=f=>({id:f.id,vendor:f.vendor,cat:f.cat||"",name:f.name,size:f.size,type:f.type,date:f.date,n:f.n});
+async function fArchive(file,vendor,cat){
+  if(!DB){return}
+  if(file.size>20*1048576){toast(t("fBig")+": "+file.name);return}
+  const id=Date.now().toString(36)+Math.random().toString(36).slice(2,8).replace(/[^a-z0-9]/g,"x"),CH=240000,n=Math.max(1,Math.ceil(file.size/CH));
+  try{
+    for(let i=0;i<n;i++){const d=await new Promise((res,rej)=>{const fr=new FileReader();fr.onload=()=>res(String(fr.result).split(",")[1]||"");fr.onerror=rej;fr.readAsDataURL(file.slice(i*CH,(i+1)*CH))});
+      await DB.doc("fchunks/"+id+"_"+i).set({id:id+"_"+i,vendor,i,d})}
+    const m={id,vendor,cat:cat||"",name:file.name,size:file.size,type:file.type||"application/octet-stream",date:Date.now(),n};
+    await DB.doc("files/"+id).set(m);S.files.unshift(m);if(S.tab==="files")render();
+  }catch(e){toast((e&&e.message)||"save failed")}
+}
+(function(){
+  const wait=setInterval(()=>{if(!DB)return;clearInterval(wait);
+    try{DB.collection("files").onSnapshot(sn=>{S.files=snapDocs(sn).filter(o=>!o.deleted);if(S.tab==="files"&&(!document.activeElement||!/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)))render()})}catch(_){}
+  },500);
+})();
+document.addEventListener("change",async e=>{
+  if(e.target.id==="fIn"){const vend=S.role==="vendor"?S.vendor:(document.getElementById("fComp")||{}).value||S.vendor,cat=(document.getElementById("fCat")||{}).value||"";
+    if(!DB){toast(t("fNoDb"));return}
+    const fl=[...e.target.files];e.target.value="";toast(t("fBusy"));for(const f of fl)await fArchive(f,vend,cat.trim());toast(t("fSaved"))}
+});
+document.addEventListener("click",async e=>{
+  const b=e.target.closest("[data-fa]");if(!b)return;const a=b.dataset.fa,f=S.files.find(x=>x.id===b.dataset.id);
+  if(a==="pick"){document.getElementById("fIn").click()}
+  else if(a==="fcomp"){S.fComp=b.dataset.v;render()}
+  else if(a==="fcat"){S.fCatF=b.dataset.v;render()}
+  else if(a==="ed"&&f){const c=prompt(t("fNewCat"),f.cat||"");if(c===null)return;f.cat=c.trim();try{await DB.doc("files/"+f.id).set(fMeta(f))}catch(_){}render()}
+  else if(a==="del"&&f){if(!confirm(t("fAsk")+"\n"+f.name))return;try{await window.CHN_API("/api/fdel/"+f.id,{method:"POST",body:"{}"});await DB.doc("files/"+f.id).set({id:f.id,vendor:f.vendor,deleted:true});S.files=S.files.filter(x=>x.id!==f.id);render()}catch(er){toast(er.message||"failed")}}
+  else if(a==="dl"&&f){try{toast(t("fBusy"));const r=await window.CHN_API("/api/fget/"+f.id),parts=r.chunks.map(c=>{const bin=atob(c),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return u});
+    const url=URL.createObjectURL(new Blob(parts,{type:f.type})),an=document.createElement("a");an.href=url;an.download=f.name;document.body.appendChild(an);an.click();an.remove();setTimeout(()=>URL.revokeObjectURL(url),4000)}catch(er){toast(er.message||"failed")}}
+});
 </script>
 </body>
 </html>
