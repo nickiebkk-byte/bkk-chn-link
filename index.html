@@ -419,6 +419,15 @@ body{padding-bottom:calc(92px + env(safe-area-inset-bottom))!important}
 .dtr .nm,.dtr .sb{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .dtr>div{min-width:0}
 .btn,.chip,.tag,.sel{white-space:nowrap}.btnrow{flex-wrap:wrap}
+
+/* ===== Desktop (>=900px): sidebar always visible with logo, like Yiwu app. Phone/iPad: bottom bar, hidden on home ===== */
+@media (max-width:899px){body.onhome nav{display:none!important}}
+@media (min-width:900px){
+ nav::before{content:"bkk chn link";display:block;font-weight:800;font-size:27px;line-height:1.1;letter-spacing:-1px;color:#fff;padding:6px 8px 22px;white-space:nowrap;text-transform:none}
+ nav{padding-top:28px!important}
+ :root{--w:1300px}
+ main{max-width:var(--w);margin-left:auto;margin-right:auto}
+}
 </style>
 </head>
 <body>
@@ -935,7 +944,7 @@ function render(){
   $("#nav").innerHTML=navHtml();
   const ae=document.activeElement,keep=ae&&/^(q|fx\w+|rsale[\d_]+)$/.test(ae.id)?ae.id:null;
   $("#main").innerHTML=(S.role==="homepro"?fxBar():"")+(!S.role?vRole():S.tab==="home"?vHome():(S.tab==="products"?vProducts():S.tab==="import"?vImport():S.tab==="short"?vShort():S.tab==="compare"?vCompare():S.tab==="req"?hpReq():S.tab==="offers"?hpOffers():S.tab==="v-offer"?vOffer():S.tab==="v-req"?vReq():vImport()))+selBar();
-  document.querySelector("nav").style.display=(S.role&&S.tab!=="home")?"flex":"none";
+  document.querySelector("nav").style.display=S.role?"flex":"none";document.body.classList.toggle("onhome",!S.role||S.tab==="home");
   $("#rb").textContent=S.role?(S.role==="homepro"?"HOMEPRO":"VENDOR"):"";
   if(keep){const q=document.getElementById(keep);if(q){q.focus();try{q.setSelectionRange(q.value.length,q.value.length)}catch(_){}}}
 }
