@@ -526,6 +526,7 @@ Object.assign(X.th,{lgNeedK:"ใส่คีย์ก่อน (Admin ใช้�
 Object.assign(X.th,{lgMail:"อีเมล",lgPw:"รหัสผ่าน",lgPwHint:"รหัสผ่านอย่างน้อย 6 ตัว",lgUseKey:"ใช้คีย์/ลิงก์แทน (Admin)",lgUseMail:"กลับไปใช้อีเมล",lgNeedM:"ใส่อีเมลและรหัสผ่าน",sgNote:"ส่งใบสมัครแล้วรอ Admin อนุมัติ — จากนั้น login ด้วยอีเมลและรหัสผ่านนี้ได้ทุกเครื่อง"});
 Object.assign(X.zh,{lgMail:"邮箱",lgPw:"密码",lgPwHint:"密码至少 6 位",lgUseKey:"改用密钥/链接(管理员)",lgUseMail:"返回邮箱登录",lgNeedM:"请输入邮箱和密码",sgNote:"提交后等待管理员批准 — 之后可在任何设备用此邮箱和密码登录"});
 Object.assign(X.en,{lgMail:"Email",lgPw:"Password",lgPwHint:"At least 6 characters",lgUseKey:"Use a key/link instead (Admin)",lgUseMail:"Back to email sign-in",lgNeedM:"Enter email and password",sgNote:"Submit, then wait for Admin approval — afterwards sign in on any device with this email and password"});
+Object.assign(X.th,{stHint:"ใส่ที่อยู่ระบบหลังบ้านครั้งเดียว แล้วเปิดใช้ได้เลย",stGo:"เริ่มใช้งาน",admIn:"เข้าเป็น Admin ด้วยคีย์"});Object.assign(X.zh,{stHint:"只需输入一次后台地址,之后即可直接使用",stGo:"开始使用",admIn:"用密钥以管理员进入"});Object.assign(X.en,{stHint:"Enter the backend address once, then just use the app",stGo:"Start",admIn:"Enter as Admin with a key"});
 for(const l in X){const c=X[l].cleaning;delete X[l].cleaning;Object.assign(T[l],X[l]);T[l].cats.cleaning=c}
 
 let S={lang:"th",tab:"home",role:null,cat:"all",q:"",sort:"new",rates:{CNY:4.9,USD:35},factor:1.2,star:{},open:null,queue:[],review:[],fields:new Set(),vendors:["Gelunduo (Kelso)","Yiwu Vendor A","Yiwu Vendor B"],vendor:"Gelunduo (Kelso)",vfs:new Set(),cats:new Set()};
@@ -753,6 +754,12 @@ function vShort(){
   ${a.map(card).join("")}<div class="btnrow"><button class="btn pri" id="copy"><i class=i-note></i> ${t("copy")}</button><button class="btn" data-t="compare"><i class=i-eye></i> ${t("cmp")}</button><button class="btn" id="exX">⬇ ${t("exXlsx")}</button></div>`;
 }
 const needLogin=()=>(!window.claude||window.CHN_BACKEND)&&!window.CHN_ME;
+function vSetup(){
+  return `<div class="hero"><div class="logo big">BKK</div><h2>CHN LINK</h2><p>${t("stHint")}</p></div>
+  <div class="grid2"><label class="f" style="grid-column:1/3">${t("beUrl")}<input id="stUrl" placeholder="https://xxx.workers.dev" autocapitalize="off"></label></div>
+  ${S.lgErr?`<div class="sm" style="color:#d33;margin:6px 0">${esc(S.lgErr)}</div>`:""}
+  <div class="btnrow"><button class="btn pri" id="stGo" style="flex:1">${t("stGo")}</button></div>`;
+}
 function vLogin(){
   let c={};try{c=JSON.parse(localStorage.getItem("chn_api")||"{}")||{}}catch(_){}
   const url=c.url||localStorage.getItem("chn_url")||"";
@@ -778,7 +785,8 @@ function vPend(){
 }
 function vRole(){
   if(window.CHN_PEND)return vPend();
-  if(needLogin())return vLogin();
+  if(S.booting)return `<div class="hero"><div class="logo big">BKK</div><h2>CHN LINK</h2></div>`;
+  if(needLogin())return (!window.CHN_BACKEND&&!window.claude)?vSetup():vLogin();
   return `<div class="hero"><div class="logo big">BKK</div><h2>CHN LINK</h2><p>${t("chooseRole")}</p></div>
   <button class="rolecard hp" data-role="homepro"><span class="ri"><i class=i-cart></i></span><div><b>HOMEPRO</b><small>${t("hpDesc")}</small></div><i>›</i></button>
   <button class="rolecard vd" data-role="vendor"><span class="ri"><i class=i-globe></i></span><div><b>VENDOR</b><small>${t("vdDesc")}</small></div><i>›</i></button>
@@ -944,11 +952,13 @@ document.addEventListener("click",e=>{
   else if(b.dataset.t){S.tab=b.dataset.t;render();scrollTo(0,0)}
   else if(b.dataset.selall){const a=filtered(),all=a.every(p=>S.star[p.id]);a.forEach(p=>{all?delete S.star[p.id]:S.star[p.id]=1});save();render()}
   else if(b.dataset.clrsel){S.star={};save();render()}
-  else if(b.dataset.role!==undefined){if(window.CHN_ME&&window.CHN_ME.role&&window.CHN_ME.role!=="admin"){toast(t("locked"));return}S.role=b.dataset.role||null;S.tab="home";render();scrollTo(0,0)}
+  else if(b.dataset.role!==undefined){if(window.CHN_ME&&window.CHN_ME.role&&window.CHN_ME.role!=="admin"&&window.CHN_ME.role!=="guest"){toast(t("locked"));return}S.role=b.dataset.role||null;S.tab="home";render();scrollTo(0,0)}
   else if(b.id==="lgGo"){let k=($("#lgKey").value||"").trim(),u=window.CHN_SAME?location.origin:($("#lgUrl").value||"").trim();
     const m=k.match(/[#&]k=([^&]+)/),w=k.match(/[&#]u=([^&]+)/);if(m){k=decodeURIComponent(m[1]);if(w)u=decodeURIComponent(w[1])}
     if(!k||!u){S.lgErr=t(!k?"lgNeedK":"lgNeedU");render();return}
     try{localStorage.setItem("chn_api",JSON.stringify({url:u,key:k}))}catch(_){}location.reload()}
+  else if(b.id==="stGo"){const u=($("#stUrl").value||"").trim().replace(/\/+$/,"");if(!/^https:\/\/.+/.test(u)){S.lgErr=t("lgNeedU");render();return}try{localStorage.setItem("chn_api",JSON.stringify({url:u,key:""}))}catch(_){}location.reload()}
+  else if(b.id==="admKey"){const k=prompt(t("lgKey"));if(k){const c=JSON.parse(localStorage.getItem("chn_api")||"{}");c.key=k.trim();localStorage.setItem("chn_api",JSON.stringify(c));location.reload()}}
   else if(b.id==="sgToggle"){S.sgOpen=true;S.lgErr="";render()}
   else if(b.id==="lgTab"){S.sgOpen=false;S.lgErr="";render()}
   else if(b.id==="lgMode"){S.lgKeyMode=!S.lgKeyMode;S.lgErr="";render()}
@@ -1317,7 +1327,7 @@ function openSettings(){
   $("#sheet").innerHTML=`<h2><i class=i-settings></i> ${t("settings")}</h2><div class="grid2"><label class="f">${t("rate")}<input id="rate" type="number" step="0.01" value="${S.rates.CNY}"></label><label class="f" style="grid-column:1/3">${t("factor")}<input id="factor" type="number" step="0.01" value="${S.factor}"></label></div>
   <div class="note" style="margin-top:10px">${t("fxNote")}</div>
   ${(()=>{let c={};try{c=JSON.parse(localStorage.getItem("chn_api")||"{}")||{}}catch(_){}return inClaude?"":`<h3><i class=i-weather></i> ${t("beTitle")}</h3><div class="grid2"><label class="f" style="grid-column:1/3">${t("beUrl")}<input id="apiUrl" placeholder="https://xxx.workers.dev" value="${esc(c.url||"")}"></label><label class="f" style="grid-column:1/3">${t("beKey")}<input id="apiKey" type="password" value="${esc(c.key||"")}"></label></div><div class="btnrow"><button class="btn" id="apiSave">${t("beSave")}</button></div><div class="sm" style="font-size:12px;color:var(--mut)">${window.CHN_BACKEND?"🟢 "+t("beOn"):"⚪ "+t("beOff")}</div>`})()}
-  ${window.CHN_ME&&window.CHN_ME.role==="admin"?`<h3><i class=i-user></i> ${t("usTitle")}</h3><div class="grid2"><label class="f">${t("usName")}<input id="uName"></label><label class="f">${t("usRole")}<select id="uRole"><option value="homepro">HomePro</option><option value="vendor">Vendor</option></select></label><label class="f" style="grid-column:1/3" id="uVWrap" hidden>${t("usVendor")}<input id="uVendor" list="uVL"><datalist id="uVL">${S.vendors.map(v=>`<option value="${esc(v)}">`).join("")}</datalist></label></div><div class="btnrow"><button class="btn" id="uAdd">${t("usAdd")}</button></div><div id="usrBox" class="sm" style="font-size:12px;color:var(--mut)">…</div>`:""}
+  ${window.CHN_ME&&window.CHN_ME.role==="admin"?`<h3><i class=i-user></i> ${t("usTitle")}</h3><div class="grid2"><label class="f">${t("usName")}<input id="uName"></label><label class="f">${t("usRole")}<select id="uRole"><option value="homepro">HomePro</option><option value="vendor">Vendor</option></select></label><label class="f" style="grid-column:1/3" id="uVWrap" hidden>${t("usVendor")}<input id="uVendor" list="uVL"><datalist id="uVL">${S.vendors.map(v=>`<option value="${esc(v)}">`).join("")}</datalist></label></div><div class="btnrow"><button class="btn" id="uAdd">${t("usAdd")}</button></div><div id="usrBox" class="sm" style="font-size:12px;color:var(--mut)">…</div>`:(window.CHN_ME&&window.CHN_ME.role==="guest"?`<div class="btnrow"><button class="btn" id="admKey">${t("admIn")}</button></div>`:"")}
   <div class="btnrow"><button class="btn pri" id="closeSheet">${t("close")}</button></div>`;
   $("#bg").classList.add("show");
   if(window.CHN_ME&&window.CHN_ME.role==="admin")usrLoad();
@@ -1340,14 +1350,14 @@ async function usrShare(key){
   try{await navigator.clipboard.writeText(l);toast(t("copied"))}catch(_){prompt(t("usLink"),l)}
 }
 async function chnWho(){
-  if(!window.CHN_API)return;
+  if(!window.CHN_API){S.booting=false;render();return}
   try{const me=await window.CHN_API("/api/me");S.lgErr="";
     if(me.status&&me.status!=="approved"){window.CHN_PEND=me;window.CHN_ME=null;S.role=null;render();if(me.status==="pending")setTimeout(chnWho,8000);return}
-    window.CHN_PEND=null;window.CHN_ME=me;
+    window.CHN_PEND=null;window.CHN_ME=me;S.booting=false;
     if(me.role==="homepro"){S.role="homepro";S.tab="home"}
     else if(me.role==="vendor"&&me.vendor){S.role="vendor";S.vendor=me.vendor;S.vendors=[me.vendor];S.tab="home"}
     render();
-  }catch(e){S.lgErr=/401/.test(e.message)?(window.CHN_KEY?t("lgBad"):""):e.message;try{const c=JSON.parse(localStorage.getItem("chn_api")||"{}");if(c.url)localStorage.setItem("chn_url",c.url);localStorage.removeItem("chn_api")}catch(_){}render()}
+  }catch(e){S.booting=false;S.lgErr=/401/.test(e.message)?(window.CHN_KEY?t("lgBad"):""):e.message;try{const c=JSON.parse(localStorage.getItem("chn_api")||"{}");if(c.url)localStorage.setItem("chn_url",c.url);localStorage.removeItem("chn_api")}catch(_){}render()}
 }
 function copyList(){
   const a=P.filter(p=>S.star[p.id]);
@@ -1369,6 +1379,7 @@ function copyList(){
   },true);
   document.addEventListener("keydown",e=>{if(e.key==="Escape")close()});
 })();
+S.booting=!!window.CHN_API;
 render();
 chnWho();
 </script>

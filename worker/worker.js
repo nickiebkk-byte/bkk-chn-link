@@ -5,6 +5,9 @@
 // Auth (header x-team-key):
 //   • TEAM_KEY            -> admin (full access, can create / revoke per-user keys)
 //   • a key from `users`  -> role "homepro" (full data) or "vendor" (only its own vendor's data)
+// OPEN_MODE = true  -> no login: anyone with the link can use the app (guest access, AI allowed).
+// Set to false to require accounts / keys again (everything for sign-in is still in place).
+const OPEN_MODE = true;
 const COLS = new Set(["requests", "offers", "products"]);
 let ready = false;
 
@@ -124,6 +127,7 @@ export default {
         const u = await env.DB.prepare("SELECT id,name,role,vendor,active,status,ai,position FROM users WHERE key=?1").bind(key).first();
         if (u) me = { id: u.id, role: u.role, name: u.name, vendor: u.vendor, position: u.position, ai: !!u.ai || u.role === "admin", status: u.status === "approved" && !u.active ? "disabled" : u.status };
       }
+      if (!me && OPEN_MODE) me = { role: "guest", name: "Guest", vendor: null, ai: true, status: "approved" };
       if (!me) return json({ error: "unauthorized" }, 401);
       if (me.status !== "approved") {
         const pp = new URL(req.url).pathname;
