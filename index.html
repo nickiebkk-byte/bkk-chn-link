@@ -428,6 +428,7 @@ body{padding-bottom:calc(92px + env(safe-area-inset-bottom))!important}
  :root{--w:1300px}
  main{max-width:var(--w);margin-left:auto;margin-right:auto}
 }
+a.btn{text-decoration:none}
 </style>
 </head>
 <body>
@@ -1164,12 +1165,12 @@ async function startAI(file){
     else if(/\.ppt$/i.test(file.name)){throw new Error(t("aiNoPpt"))}
     else{kind="IMG";units=[{label:file.name,text:"",img:await jpegOf(file,1600)}]}
     q.pct=25;render();
-    const imgsOf=u=>u.imgs||(u.img?[u.img]:[]),prods=[],diagRef={};let docV=null,done=0,next=0,fail=null,diag=null;
+    const imgsOf=u=>u.imgs||(u.img?[u.img]:[]),prods=[],diagRef={};let docV=null,done=0,next=0,fail=null,diag=null,rawN=0;
     const one=async k=>{
       const u=units[k],fl=imgsOf(u);let res;
       try{res=await aiExtract(sample,u.label+": "+u.text,fl)}catch(e){e.message=(e.message||"")+" ("+u.label+")";throw e}
       if(res.vendor&&!docV)docV=String(res.vendor);
-      if(!diag)diag={imgs:fl.length,txt:(u.text||"").length,raw:JSON.stringify(res).slice(0,140)};
+      const rn=(res.products||[]).length;rawN+=rn;if(rn&&rn>(diag?diag.rn:0)||!diag)diag={rn,pg:k+1,imgs:fl.length,txt:(u.text||"").length,raw:JSON.stringify(res).slice(0,140)};
       let th=null;const out=[];
       for(const p of (res.products||[])){if(!fl.length)continue;if(th==null)th=await pageThumb(fl[0]);p.imgUrl=th;out.push(p)}
       prods[k]=out;done++;q.pct=25+Math.round(70*done/units.length);render();
@@ -1181,7 +1182,7 @@ async function startAI(file){
     prods.forEach(p=>{const key=String(p.sku||p.name_en||p.name_th||"").toLowerCase().trim();if(!key||seen.has(key)||!(p.name_en||p.name_th)||!p.imgUrl)return;seen.add(key);
       const f=p.fields&&typeof p.fields==="object"?Object.entries(p.fields).filter(([k,v])=>k&&v!=null&&String(v).trim()).map(([k,v])=>[String(k).slice(0,60),String(v).slice(0,160)]):[];
       rows.push({sku:p.sku?String(p.sku):"",name:p.name_en||p.name_th||"",fob:Number(p.fob)>0?Number(p.fob):null,moq:Number(p.moq)>0?Number(p.moq):null,sale:null,per:Number(p.pcs_per_carton)>0?Number(p.pcs_per_carton):null,mat:p.material||null,cat:p.category||null,extras:f,cur:p.currency==="CNY"||p.currency==="USD"?p.currency:"CNY",curGuess:!p.currency,img:p.imgUrl})});
-    if(!rows.length){q.pct=100;q.err=t("aiNone")+" · "+units.length+" p"+(diag?" · img "+diag.imgs+" · txt "+diag.txt+" · "+diag.raw:"");render();return}
+    if(!rows.length){q.pct=100;q.err=t("aiNone")+" · "+units.length+" p"+(diag?" · AI raw "+rawN+" · p"+diag.pg+" img "+diag.imgs+" txt "+diag.txt+" · "+diag.raw:"");render();return}
     const r=buildExcelReview(file.name,kind,{rows,docVendor:docV},vend);r.type="AI";S.review.unshift(r);
     q.pct=100;q.n=r.items.length;
   }catch(e){q.pct=100;q.err=t("aiFail")+": "+String(e&&(e.message||e.code)||e).slice(0,120)}
@@ -1338,6 +1339,7 @@ function openSettings(){
   <div class="note" style="margin-top:10px">${t("fxNote")}</div>
   ${(()=>{let c={};try{c=JSON.parse(localStorage.getItem("chn_api")||"{}")||{}}catch(_){}return inClaude?"":`<h3><i class=i-weather></i> ${t("beTitle")}</h3><div class="grid2"><label class="f" style="grid-column:1/3">${t("beUrl")}<input id="apiUrl" placeholder="https://xxx.workers.dev" value="${esc(c.url||"")}"></label><label class="f" style="grid-column:1/3">${t("beKey")}<input id="apiKey" type="password" value="${esc(c.key||"")}"></label></div><div class="btnrow"><button class="btn" id="apiSave">${t("beSave")}</button></div><div class="sm" style="font-size:12px;color:var(--mut)">${window.CHN_BACKEND?"🟢 "+t("beOn"):"⚪ "+t("beOff")}</div>`})()}
   ${window.CHN_ME&&window.CHN_ME.role==="admin"?`<h3><i class=i-user></i> ${t("usTitle")}</h3><div class="grid2"><label class="f">${t("usName")}<input id="uName"></label><label class="f">${t("usRole")}<select id="uRole"><option value="homepro">HomePro</option><option value="vendor">Vendor</option></select></label><label class="f" style="grid-column:1/3" id="uVWrap" hidden>${t("usVendor")}<input id="uVendor" list="uVL"><datalist id="uVL">${S.vendors.map(v=>`<option value="${esc(v)}">`).join("")}</datalist></label></div><div class="btnrow"><button class="btn" id="uAdd">${t("usAdd")}</button></div><div id="usrBox" class="sm" style="font-size:12px;color:var(--mut)">…</div>`:(window.CHN_ME&&window.CHN_ME.role==="guest"?`<div class="btnrow"><button class="btn" id="admKey">${t("admIn")}</button></div>`:"")}
+  <div class="btnrow"><a class="btn" id="tkLink" target="_blank" rel="noopener" href="https://dash.cloudflare.com/a921afe7fc074151286adb04c945c559/workers/services/view/bkk-chin-link/production/settings">🔑 Team key (Cloudflare)</a></div>
   <div class="btnrow"><button class="btn pri" id="closeSheet">${t("close")}</button></div>`;
   $("#bg").classList.add("show");
   if(window.CHN_ME&&window.CHN_ME.role==="admin")usrLoad();
