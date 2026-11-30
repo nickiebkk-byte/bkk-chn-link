@@ -520,6 +520,8 @@ Object.assign(X.th,{sgMail:"อีเมลบริษัท (@homepro.co.th)",
 Object.assign(X.zh,{sgMail:"公司邮箱 (@homepro.co.th)",sgMailBad:"HomePro 必须使用 @homepro.co.th 邮箱",sgOpen:"申请使用",sgTitle:"申请使用(等待管理员批准)",sgFirst:"名",sgLast:"姓",sgPos:"职位",sgCo:"公司名称(Vendor)",sgSend:"提交申请",sgWait:"申请已提交 — 等待管理员批准",sgRej:"申请未获批准",sgOff:"此账号已停用",sgRef:"检查状态",sgPend:"待批准",sgOkAi:"批准 + 可用 AI",sgOkNo:"批准(不可用 AI)",sgNo:"拒绝"});
 Object.assign(X.en,{sgMail:"Company email (@homepro.co.th)",sgMailBad:"HomePro requires an @homepro.co.th email",sgOpen:"Sign up",sgTitle:"Sign up (needs Admin approval)",sgFirst:"First name",sgLast:"Last name",sgPos:"Position",sgCo:"Company (Vendor)",sgSend:"Submit",sgWait:"Submitted — waiting for Admin approval",sgRej:"Your request was not approved",sgOff:"This account is disabled",sgRef:"Check status",sgPend:"Pending",sgOkAi:"Approve + AI",sgOkNo:"Approve (no AI)",sgNo:"Reject"});
 Object.assign(X.th,{delVd:"ลบ VENDOR นี้ + สินค้า ข้อเสนอ คำขอทั้งหมด"});Object.assign(X.zh,{delVd:"删除此 VENDOR 及其全部商品、报价、需求"});Object.assign(X.en,{delVd:"Delete this VENDOR + all its products, offers, requests"});
+Object.assign(X.th,{sgNote:"ส่งใบสมัครแล้วรอ Admin อนุมัติ — ครั้งต่อไปเปิดแอปเข้าได้เลย"});Object.assign(X.zh,{sgNote:"提交后等待管理员批准 — 之后打开应用即可直接进入"});Object.assign(X.en,{sgNote:"Submit, then wait for Admin approval — next time you'll get in automatically"});
+Object.assign(X.th,{lgHint:"ใส่คีย์ หรือวางลิงก์ที่ได้รับ"});Object.assign(X.zh,{lgHint:"输入密钥或粘贴收到的链接"});Object.assign(X.en,{lgHint:"Enter your key or paste the link you received"});
 for(const l in X){const c=X[l].cleaning;delete X[l].cleaning;Object.assign(T[l],X[l]);T[l].cats.cleaning=c}
 
 let S={lang:"th",tab:"home",role:null,cat:"all",q:"",sort:"new",rates:{CNY:4.9,USD:35},factor:1.2,star:{},open:null,queue:[],review:[],fields:new Set(),vendors:["Gelunduo (Kelso)","Yiwu Vendor A","Yiwu Vendor B"],vendor:"Gelunduo (Kelso)",vfs:new Set(),cats:new Set()};
@@ -750,13 +752,16 @@ const needLogin=()=>(!window.claude||window.CHN_BACKEND)&&!window.CHN_ME;
 function vLogin(){
   let c={};try{c=JSON.parse(localStorage.getItem("chn_api")||"{}")||{}}catch(_){}
   const url=c.url||localStorage.getItem("chn_url")||"";
-  return `<div class="hero"><div class="logo big">BKK</div><h2>CHN LINK</h2><p>${t("lgHint")}</p></div>
-  <div class="grid2"><label class="f" style="grid-column:1/3">${t("lgKey")}<input id="lgKey" type="password" autocomplete="current-password" placeholder="chn_… ${t("lgOrLink")}"></label>
-  ${window.CHN_SAME?"":`<label class="f" style="grid-column:1/3">${t("beUrl")}<input id="lgUrl" placeholder="https://xxx.workers.dev" value="${esc(url)}"></label>`}</div>
+  const up=!!S.sgOpen,urlF=window.CHN_SAME?"":`<label class="f" style="grid-column:1/3">${t("beUrl")}<input id="lgUrl" placeholder="https://xxx.workers.dev" value="${esc(url)}"></label>`;
+  const tab=(on,id,txt)=>`<button class="btn ${on?"pri":""}" id="${id}" style="flex:1">${txt}</button>`;
+  return `<div class="hero"><div class="logo big">BKK</div><h2>CHN LINK</h2></div>
+  <div class="btnrow" style="margin:6px 0 12px">${tab(!up,"lgTab",t("lgGo"))}${tab(up,"sgToggle",t("sgOpen"))}</div>
   ${S.lgErr?`<div class="sm" style="color:#d33;margin:6px 0">${esc(S.lgErr)}</div>`:""}
-  <div class="btnrow"><button class="btn pri" id="lgGo">${t("lgGo")}</button><button class="btn" id="sgToggle">${t("sgOpen")}</button></div>
-  ${S.sgOpen?`<h3>${t("sgTitle")}</h3><div class="grid2"><label class="f">${t("sgFirst")}<input id="sgFirst"></label><label class="f">${t("sgLast")}<input id="sgLast"></label><label class="f" style="grid-column:1/3">${t("sgPos")}<input id="sgPos"></label><label class="f" style="grid-column:1/3">${t("usRole")}<select id="sgRole"><option value="homepro">HomePro</option><option value="vendor">Vendor</option></select></label><label class="f" style="grid-column:1/3" id="sgEWrap">${t("sgMail")}<input id="sgMail" type="email" inputmode="email" autocapitalize="off" placeholder="name@homepro.co.th"></label><label class="f" style="grid-column:1/3" id="sgVWrap" hidden>${t("sgCo")}<input id="sgCo"></label></div><div class="btnrow"><button class="btn pri" id="sgGo">${t("sgSend")}</button></div>`:""}
-  <div class="sm" style="font-size:12px;color:var(--mut);margin-top:8px">${t("lgRoles")}</div>`;
+  ${up?`<div class="btnrow" style="margin-bottom:8px"><button class="btn pri" data-sgrole="homepro" style="flex:1">HomePro</button><button class="btn" data-sgrole="vendor" style="flex:1">Vendor</button></div><input type="hidden" id="sgRole" value="homepro">
+  <div class="grid2"><label class="f">${t("sgFirst")}<input id="sgFirst" autocomplete="given-name"></label><label class="f">${t("sgLast")}<input id="sgLast" autocomplete="family-name"></label><label class="f" style="grid-column:1/3">${t("sgPos")}<input id="sgPos"></label><label class="f" style="grid-column:1/3" id="sgEWrap">${t("sgMail")}<input id="sgMail" type="email" inputmode="email" autocapitalize="off" autocomplete="email" placeholder="name@homepro.co.th"></label><label class="f" style="grid-column:1/3" id="sgVWrap" hidden>${t("sgCo")}<input id="sgCo"></label>${urlF}</div>
+  <div class="btnrow"><button class="btn pri" id="sgGo" style="flex:1">${t("sgSend")}</button></div><div class="sm" style="font-size:12px;color:var(--mut);margin-top:8px;text-align:center">${t("sgNote")}</div>`
+  :`<div class="grid2"><label class="f" style="grid-column:1/3">${t("lgKey")}<input id="lgKey" type="password" autocomplete="current-password" placeholder="chn_… ${t("lgOrLink")}"></label>${urlF}</div>
+  <div class="btnrow"><button class="btn pri" id="lgGo" style="flex:1">${t("lgGo")}</button></div><div class="sm" style="font-size:12px;color:var(--mut);margin-top:8px;text-align:center">${t("lgHint")}</div>`}`;
 }
 function vPend(){
   const m=window.CHN_PEND||{};
@@ -937,7 +942,9 @@ document.addEventListener("click",e=>{
     const m=k.match(/[#&]k=([^&]+)/),w=k.match(/[&#]u=([^&]+)/);if(m){k=decodeURIComponent(m[1]);if(w)u=decodeURIComponent(w[1])}
     if(!k||!u){S.lgErr=t("usNeed");render();return}
     try{localStorage.setItem("chn_api",JSON.stringify({url:u,key:k}))}catch(_){}location.reload()}
-  else if(b.id==="sgToggle"){S.sgOpen=!S.sgOpen;render()}
+  else if(b.id==="sgToggle"){S.sgOpen=true;S.lgErr="";render()}
+  else if(b.id==="lgTab"){S.sgOpen=false;S.lgErr="";render()}
+  else if(b.dataset.sgrole){const r=b.dataset.sgrole;$("#sgRole").value=r;document.querySelectorAll("[data-sgrole]").forEach(x=>x.classList.toggle("pri",x===b));$("#sgVWrap").hidden=r!=="vendor";$("#sgEWrap").hidden=r==="vendor"}
   else if(b.id==="sgRef"){chnWho()}
   else if(b.id==="sgGo"){const g=i=>($("#"+i).value||"").trim(),role=$("#sgRole").value,first=g("sgFirst"),last=g("sgLast"),position=g("sgPos"),vendor=g("sgCo"),email=g("sgMail").toLowerCase();
     if(!first||!last||!position||(role==="vendor"&&!vendor)||(role==="homepro"&&!email)){toast(t("usNeed"));return}
