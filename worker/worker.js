@@ -16,7 +16,7 @@ async function ensureSchema(env) {
   await env.DB.prepare(
     "CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY, name TEXT NOT NULL, role TEXT NOT NULL, vendor TEXT, key TEXT NOT NULL UNIQUE, active INTEGER NOT NULL DEFAULT 1, created INTEGER NOT NULL)"
   ).run();
-  for (const c of ["email TEXT", "first_name TEXT", "last_name TEXT", "position TEXT", "status TEXT NOT NULL DEFAULT 'approved'", "ai INTEGER NOT NULL DEFAULT 1"]) {
+  for (const c of ["email TEXT", "first_name TEXT", "last_name TEXT", "position TEXT", "status TEXT NOT NULL DEFAULT 'approved'", "ai INTEGER NOT NULL DEFAULT 1", "pw TEXT", "salt TEXT", "fails INTEGER NOT NULL DEFAULT 0", "locked INTEGER NOT NULL DEFAULT 0"]) {
     try { await env.DB.prepare("ALTER TABLE users ADD COLUMN " + c).run(); } catch (_) {}
   }
   ready = true;
@@ -33,6 +33,12 @@ async function verifySso(token, secret) {
   try { d = JSON.parse(atob(body.replace(/-/g, "+").replace(/_/g, "/"))); } catch { return null; }
   if (!d || !d.email || !(d.exp > Date.now())) return null;
   return d;
+}
+
+async function hashPw(pw, salt) {
+  const k = await crypto.subtle.importKey("raw", new TextEncoder().encode(pw), "PBKDF2", false, ["deriveBits"]);
+  const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", salt: new TextEncoder().encode(salt), iterations: 15000, hash: "SHA-256" }, k, 256);
+  return b64u(new Uint8Array(bits));
 }
 
 function rnd(n) {
@@ -76,6 +82,21 @@ export default {
           return json({ key: nu.key });
         }
       }
+      if (new URL(req.url).pathname === "/api/login" && req.method === "POST") {
+        const b = await req.json();
+        const email = String(b.email || "").trim().toLowerCase(), pw = String(b.password || "");
+        const u = email ? await env.DB.prepare("SELECT id,key,pw,salt,fails,locked,status FROM users WHERE email=?1 AND status!='rejected' AND pw IS NOT NULL").bind(email).first() : null;
+        const bad = () => json({ error: "login", detail: "อีเมลหรือรหัสผ่านไม่ถูกต้อง" }, 401);
+        if (!u) return bad();
+        if (u.locked > Date.now()) return json({ error: "locked", detail: "ลองผิดหลายครั้ง รอ 15 นาทีแล้วลองใหม่" }, 429);
+        if ((await hashPw(pw, u.salt)) !== u.pw) {
+          const f = (u.fails || 0) + 1;
+          await env.DB.prepare("UPDATE users SET fails=?2, locked=?3 WHERE id=?1").bind(u.id, f >= 5 ? 0 : f, f >= 5 ? Date.now() + 900000 : 0).run();
+          return bad();
+        }
+        await env.DB.prepare("UPDATE users SET fails=0, locked=0 WHERE id=?1").bind(u.id).run();
+        return json({ key: u.key });
+      }
       if (new URL(req.url).pathname === "/api/signup" && req.method === "POST") {
         const b = await req.json();
         const cl = (v, n) => String(v || "").trim().slice(0, n);
@@ -84,13 +105,16 @@ export default {
         const vendor = role === "vendor" ? cl(b.vendor, 120) : null;
         const email = cl(b.email, 120).toLowerCase();
         if (!first || !last || !position || (role === "vendor" && !vendor)) return json({ error: "missing fields" }, 400);
+        const pw = String(b.password || "");
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return json({ error: "email", detail: "กรอกอีเมลให้ถูกต้อง" }, 400);
+        if (pw.length < 6 || pw.length > 100) return json({ error: "password", detail: "รหัสผ่านอย่างน้อย 6 ตัว" }, 400);
         if (role === "homepro" && !/^[^\s@]+@homepro\.co\.th$/.test(email)) return json({ error: "email", detail: "HomePro ต้องใช้อีเมล @homepro.co.th" }, 400);
         if (email && (await env.DB.prepare("SELECT 1 FROM users WHERE email=?1 AND status!='rejected'").bind(email).first())) return json({ error: "email used", detail: "อีเมลนี้สมัครแล้ว" }, 409);
         const n = await env.DB.prepare("SELECT COUNT(*) AS n FROM users WHERE status='pending'").first();
         if (n && n.n >= 200) return json({ error: "too many pending" }, 429);
         const u = { id: rnd(9), key: "chn_" + rnd(24) };
-        await env.DB.prepare("INSERT INTO users(id,name,role,vendor,key,active,created,first_name,last_name,position,status,ai,email) VALUES(?1,?2,?3,?4,?5,0,?6,?7,?8,?9,'pending',0,?10)")
-          .bind(u.id, first + " " + last, role, vendor, u.key, Date.now(), first, last, position, email || null).run();
+        await env.DB.prepare("INSERT INTO users(id,name,role,vendor,key,active,created,first_name,last_name,position,status,ai,email,pw,salt) VALUES(?1,?2,?3,?4,?5,0,?6,?7,?8,?9,'pending',0,?10,?11,?12)")
+          .bind(u.id, first + " " + last, role, vendor, u.key, Date.now(), first, last, position, email, await hashPw(pw, u.id), u.id).run();
         return json({ key: u.key });
       }
       const key = req.headers.get("x-team-key") || "";
