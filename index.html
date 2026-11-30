@@ -522,6 +522,7 @@ Object.assign(X.en,{sgMail:"Company email (@homepro.co.th)",sgMailBad:"HomePro r
 Object.assign(X.th,{delVd:"ลบ VENDOR นี้ + สินค้า ข้อเสนอ คำขอทั้งหมด"});Object.assign(X.zh,{delVd:"删除此 VENDOR 及其全部商品、报价、需求"});Object.assign(X.en,{delVd:"Delete this VENDOR + all its products, offers, requests"});
 Object.assign(X.th,{sgNote:"ส่งใบสมัครแล้วรอ Admin อนุมัติ — ครั้งต่อไปเปิดแอปเข้าได้เลย"});Object.assign(X.zh,{sgNote:"提交后等待管理员批准 — 之后打开应用即可直接进入"});Object.assign(X.en,{sgNote:"Submit, then wait for Admin approval — next time you'll get in automatically"});
 Object.assign(X.th,{lgHint:"ใส่คีย์ หรือวางลิงก์ที่ได้รับ"});Object.assign(X.zh,{lgHint:"输入密钥或粘贴收到的链接"});Object.assign(X.en,{lgHint:"Enter your key or paste the link you received"});
+Object.assign(X.th,{lgNeedK:"ใส่คีย์ก่อน (Admin ใช้ค่า TEAM_KEY)",lgNeedU:"ใส่ที่อยู่ Worker (https://….workers.dev) หรือเปิดแอปจากลิงก์ .workers.dev"});Object.assign(X.zh,{lgNeedK:"请先输入密钥(管理员使用 TEAM_KEY)",lgNeedU:"请输入 Worker 地址(https://….workers.dev)"});Object.assign(X.en,{lgNeedK:"Enter your key first (Admin uses TEAM_KEY)",lgNeedU:"Enter the Worker address (https://….workers.dev) or open the app from the .workers.dev link"});
 for(const l in X){const c=X[l].cleaning;delete X[l].cleaning;Object.assign(T[l],X[l]);T[l].cats.cleaning=c}
 
 let S={lang:"th",tab:"home",role:null,cat:"all",q:"",sort:"new",rates:{CNY:4.9,USD:35},factor:1.2,star:{},open:null,queue:[],review:[],fields:new Set(),vendors:["Gelunduo (Kelso)","Yiwu Vendor A","Yiwu Vendor B"],vendor:"Gelunduo (Kelso)",vfs:new Set(),cats:new Set()};
@@ -940,7 +941,7 @@ document.addEventListener("click",e=>{
   else if(b.dataset.role!==undefined){if(window.CHN_ME&&window.CHN_ME.role&&window.CHN_ME.role!=="admin"){toast(t("locked"));return}S.role=b.dataset.role||null;S.tab="home";render();scrollTo(0,0)}
   else if(b.id==="lgGo"){let k=($("#lgKey").value||"").trim(),u=window.CHN_SAME?location.origin:($("#lgUrl").value||"").trim();
     const m=k.match(/[#&]k=([^&]+)/),w=k.match(/[&#]u=([^&]+)/);if(m){k=decodeURIComponent(m[1]);if(w)u=decodeURIComponent(w[1])}
-    if(!k||!u){S.lgErr=t("usNeed");render();return}
+    if(!k||!u){S.lgErr=t(!k?"lgNeedK":"lgNeedU");render();return}
     try{localStorage.setItem("chn_api",JSON.stringify({url:u,key:k}))}catch(_){}location.reload()}
   else if(b.id==="sgToggle"){S.sgOpen=true;S.lgErr="";render()}
   else if(b.id==="lgTab"){S.sgOpen=false;S.lgErr="";render()}
