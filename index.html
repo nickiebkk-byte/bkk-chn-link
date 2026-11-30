@@ -861,7 +861,7 @@ function reqCard(r,inner){
     if(!hp)b+=`<button class="btn pri" data-reqans="${r.id}"><i class=i-upload></i> ${t("answerReq")}</button><button class="btn" data-reqnf="${r.id}">${t("notFound")}</button>`;
   }
   return `<div class="${inner?"":"card"}">${inner?"":`<div class="pname">${esc(r.title)}</div>`}<div class="tags"><span class="tag">${esc(t("cats")[r.cat]||r.cat)}</span>${hp?`<span class="tag"><i class=i-globe></i> ${esc(r.vendor)}</span>`:""}<span class="tag"><i class=i-calendar></i> ${t("due")} ${esc(r.due)}</span>${reqSt(r)}</div>
-  ${(r.files&&r.files.length)?`<div class="note" style="margin:8px 0">📎 ${r.files.map(f=>`<div style="display:flex;gap:8px;align-items:center;margin:4px 0"><span style="flex:1;word-break:break-all">${esc(f.name)} <small>(${fSize(f.size||0)})</small></span><button class="btn" style="flex:none;padding:4px 10px" data-fa="dl" data-id="${f.id}">⬇ ${t("fDl")}</button></div>`).join("")}</div>`:""}<div class="rt"><div class="rth"><span>${t("rqThread")}</span><span>FOB</span><span>MOQ</span></div>${rows}</div>
+  ${(r.items&&r.items.length)?`<div class="note" style="margin:8px 0"><b>🧾 ${t("fReqItems")} (${r.items.length})</b>${r.items.map(it=>`<div style="padding:4px 0;border-top:1px solid rgba(0,0,0,.08)">${esc(it.name)}<br><small>${esc(it.sku||"")}${it.page?" · p."+it.page:""}${it.fob!=null&&S.role!=="vendor"?" · "+(it.cur==="USD"?"$":"¥")+it.fob:""}${it.file?" · "+esc(it.file):""}</small></div>`).join("")}</div>`:""}${(r.files&&r.files.length)?`<div class="note" style="margin:8px 0">📎 ${r.files.map(f=>`<div style="display:flex;gap:8px;align-items:center;margin:4px 0"><span style="flex:1;word-break:break-all">${esc(f.name)} <small>(${fSize(f.size||0)})</small></span><button class="btn" style="flex:none;padding:4px 10px" data-fa="dl" data-id="${f.id}">⬇ ${t("fDl")}</button></div>`).join("")}</div>`:""}<div class="rt"><div class="rth"><span>${t("rqThread")}</span><span>FOB</span><span>MOQ</span></div>${rows}</div>
   ${hp&&r.offerId&&P.some(p=>p.id===r.offerId)?`<div class="note" style="margin:8px 0 0"><i class=i-upload></i> ${t("linkedOffer")} <button class="btn" style="padding:4px 10px" data-golink="f:${r.offerId}">${t("goTo")}</button></div>`:""}${act?`<div class="sm" style="font-size:12px;color:var(--mut);margin-top:6px">ℹ️ ${t("ruleNote")}</div><div class="btnrow" style="flex-wrap:wrap">${b}</div>`:""}</div>`;
 }
 function hpOffers(){
@@ -1102,7 +1102,7 @@ function doAct0(id,ix,act){
   else if(it.type==="num"){const p=P.find(x=>x.id===it.pid);pushHist(p,it.field,it.val,r);if(act==="use"){p[it.field]=it.val;if(it.field==="fob"&&it.cur)p.cur=it.cur;it.st="applied"}else it.st="kept"}
   else if(it.type==="extra"){const p=P.find(x=>x.id===it.pid);p.extra.push({k:it.k,v:it.v,src:r.name});S.fields.add(it.k);it.st="applied"}
   else if(it.type==="newprod"){const n=it.n,i=Date.now()*10+(uid++%10);const src=r.name+" ("+r.type+")";const H={};[["fob",n.fob],["moq",n.moq],["sale",n.sale],["per",n.per]].forEach(([f,v])=>{if(v!=null)H[f]=[{v,src,date:r.date}]});
-    P.push({id:i,th:n.th,zh:n.zh||"",en:n.en,sku:n.sku,page:n.page,vendor:r.vendor,cat:n.cat?ensureCat(n.cat):"cleaning",src:r.type,cur:n.cur||"CNY",fob:n.fob,moq:n.moq,shop:null,hp:null,vd:null,sale:n.sale||null,per:n.per===undefined?undefined:n.per,mat:n.mat,img:n.img||null,c:"#f3e8c8",imp:true,feats:[],ver:false,t:i,conf:{},hist:H,extra:(n.extras||[]).map(([k,v])=>({k,v,src:r.name}))});(n.extras||[]).forEach(([k])=>S.fields.add(k));it.st="applied"}
+    P.push({id:i,th:n.th,zh:n.zh||"",en:n.en,sku:n.sku,page:n.page,vendor:r.vendor,cat:n.cat?ensureCat(n.cat):"cleaning",src:r.type,file:r.name,cur:n.cur||"CNY",fob:n.fob,moq:n.moq,shop:null,hp:null,vd:null,sale:n.sale||null,per:n.per===undefined?undefined:n.per,mat:n.mat,img:n.img||null,c:"#f3e8c8",imp:true,feats:[],ver:false,t:i,conf:{},hist:H,extra:(n.extras||[]).map(([k,v])=>({k,v,src:r.name}))});(n.extras||[]).forEach(([k])=>S.fields.add(k));it.st="applied"}
 }
 function srcOf(n){n=n.toLowerCase();return /\.pdf$/.test(n)?"PDF":/\.pptx?$/.test(n)?"PPT":/\.(xlsx?|csv)$/.test(n)?"Excel":"Image"}
 function startJob(name,sc,isCat){
@@ -1398,9 +1398,9 @@ chnWho();
 
 <script>
 /* ===== Files menu: keep uploaded originals, grouped by company + category ===== */
-Object.assign(T.th,{fQ:"ขอใบเสนอราคา",fQn:"ขอใบเสนอราคาจากไฟล์ที่เลือก",fQt:"หัวข้อ",fQd:"กำหนดตอบ",fQm:"ข้อความถึง Vendor",fQs:"ส่ง Request",fQok:"ส่ง Request แล้ว",fQdef:"ขอใบเสนอราคา",fCancel:"ยกเลิก",nvF:"ไฟล์",fTitle:"ไฟล์ที่อัปโหลด",fUp:"อัปโหลดไฟล์",fComp:"บริษัท",fCat:"หมวดหมู่",fCatPh:"เช่น ครัว / จัดเก็บ / เครื่องใช้ไฟฟ้า",fAll:"ทั้งหมด",fNone:"ยังไม่มีไฟล์",fDl:"ดาวน์โหลด",fDel:"ลบ",fEd:"แก้หมวดหมู่",fUncat:"ยังไม่จัดหมวด",fBusy:"กำลังบันทึกไฟล์…",fSaved:"บันทึกไฟล์แล้ว",fBig:"ไฟล์ใหญ่เกิน 20 MB",fNoDb:"ต้องเชื่อมต่อระบบหลังบ้านก่อน",fAsk:"ลบไฟล์นี้?",fNewCat:"หมวดหมู่ของไฟล์นี้",fPick:"เลือกไฟล์"});
-Object.assign(T.zh,{fQ:"索取报价",fQn:"按所选文件索取报价",fQt:"标题",fQd:"截止日期",fQm:"给供应商的留言",fQs:"发送请求",fQok:"请求已发送",fQdef:"索取报价",fCancel:"取消",nvF:"文件",fTitle:"已上传文件",fUp:"上传文件",fComp:"公司",fCat:"类别",fCatPh:"如 厨房 / 收纳 / 小家电",fAll:"全部",fNone:"暂无文件",fDl:"下载",fDel:"删除",fEd:"修改类别",fUncat:"未分类",fBusy:"正在保存文件…",fSaved:"文件已保存",fBig:"文件超过 20 MB",fNoDb:"请先连接后台",fAsk:"删除此文件？",fNewCat:"此文件的类别",fPick:"选择文件"});
-Object.assign(T.en,{fQ:"Request quote",fQn:"Request quote for selected files",fQt:"Title",fQd:"Reply by",fQm:"Message to vendor",fQs:"Send request",fQok:"Request sent",fQdef:"Quotation request",fCancel:"Cancel",nvF:"Files",fTitle:"Uploaded files",fUp:"Upload files",fComp:"Company",fCat:"Category",fCatPh:"e.g. Kitchen / Storage / Appliances",fAll:"All",fNone:"No files yet",fDl:"Download",fDel:"Delete",fEd:"Edit category",fUncat:"Uncategorised",fBusy:"Saving file…",fSaved:"File saved",fBig:"File over 20 MB",fNoDb:"Connect the backend first",fAsk:"Delete this file?",fNewCat:"Category for this file",fPick:"Choose files"});
+Object.assign(T.th,{fProd:"สินค้าในไฟล์",fItems:"สินค้า",fNoProd:"ยังไม่มีสินค้าที่อ่านจากไฟล์นี้ (ต้องอัปโหลดผ่านหน้า อัปโหลด และยืนยันสินค้าก่อน)",fReqItems:"สินค้าที่ขอราคา",fQ:"ขอใบเสนอราคา",fQn:"ขอใบเสนอราคาจากไฟล์ที่เลือก",fQt:"หัวข้อ",fQd:"กำหนดตอบ",fQm:"ข้อความถึง Vendor",fQs:"ส่ง Request",fQok:"ส่ง Request แล้ว",fQdef:"ขอใบเสนอราคา",fCancel:"ยกเลิก",nvF:"ไฟล์",fTitle:"ไฟล์ที่อัปโหลด",fUp:"อัปโหลดไฟล์",fComp:"บริษัท",fCat:"หมวดหมู่",fCatPh:"เช่น ครัว / จัดเก็บ / เครื่องใช้ไฟฟ้า",fAll:"ทั้งหมด",fNone:"ยังไม่มีไฟล์",fDl:"ดาวน์โหลด",fDel:"ลบ",fEd:"แก้หมวดหมู่",fUncat:"ยังไม่จัดหมวด",fBusy:"กำลังบันทึกไฟล์…",fSaved:"บันทึกไฟล์แล้ว",fBig:"ไฟล์ใหญ่เกิน 20 MB",fNoDb:"ต้องเชื่อมต่อระบบหลังบ้านก่อน",fAsk:"ลบไฟล์นี้?",fNewCat:"หมวดหมู่ของไฟล์นี้",fPick:"เลือกไฟล์"});
+Object.assign(T.zh,{fProd:"文件中的产品",fItems:"产品",fNoProd:"此文件尚无已读取的产品",fReqItems:"询价产品",fQ:"索取报价",fQn:"按所选文件索取报价",fQt:"标题",fQd:"截止日期",fQm:"给供应商的留言",fQs:"发送请求",fQok:"请求已发送",fQdef:"索取报价",fCancel:"取消",nvF:"文件",fTitle:"已上传文件",fUp:"上传文件",fComp:"公司",fCat:"类别",fCatPh:"如 厨房 / 收纳 / 小家电",fAll:"全部",fNone:"暂无文件",fDl:"下载",fDel:"删除",fEd:"修改类别",fUncat:"未分类",fBusy:"正在保存文件…",fSaved:"文件已保存",fBig:"文件超过 20 MB",fNoDb:"请先连接后台",fAsk:"删除此文件？",fNewCat:"此文件的类别",fPick:"选择文件"});
+Object.assign(T.en,{fProd:"Products in file",fItems:"items",fNoProd:"No products read from this file yet (upload it via Upload and confirm the items first)",fReqItems:"Products to quote",fQ:"Request quote",fQn:"Request quote for selected files",fQt:"Title",fQd:"Reply by",fQm:"Message to vendor",fQs:"Send request",fQok:"Request sent",fQdef:"Quotation request",fCancel:"Cancel",nvF:"Files",fTitle:"Uploaded files",fUp:"Upload files",fComp:"Company",fCat:"Category",fCatPh:"e.g. Kitchen / Storage / Appliances",fAll:"All",fNone:"No files yet",fDl:"Download",fDel:"Delete",fEd:"Edit category",fUncat:"Uncategorised",fBusy:"Saving file…",fSaved:"File saved",fBig:"File over 20 MB",fNoDb:"Connect the backend first",fAsk:"Delete this file?",fNewCat:"Category for this file",fPick:"Choose files"});
 S.files=[];S.fComp="all";S.fCatF="all";S.fSel=new Set();
 const fSize=n=>n>=1048576?(n/1048576).toFixed(1)+" MB":Math.max(1,Math.round(n/1024))+" KB";
 const fMine=()=>S.files.filter(f=>S.role!=="vendor"||f.vendor===S.vendor);
@@ -1417,7 +1417,7 @@ function vFiles(){
   <div class="card" style="margin-top:10px"><h3 style="margin:0 0 8px">${t("fTitle")} (${sel.length})</h3>
   ${vd?"":`<div class="chips" style="margin-bottom:8px"><button class="chip ${S.fComp==="all"?"on":""}" data-fa="fcomp" data-v="all">${t("fAll")}</button>${comps.map(c=>`<button class="chip ${S.fComp===c?"on":""}" data-fa="fcomp" data-v="${esc(c)}">${esc(c)}</button>`).join("")}</div>`}
   <div class="chips" style="margin-bottom:8px"><button class="chip ${S.fCatF==="all"?"on":""}" data-fa="fcat" data-v="all">${t("fAll")}</button>${cats.map(c=>`<button class="chip ${S.fCatF===c?"on":""}" data-fa="fcat" data-v="${esc(c)}">${esc(c||t("fUncat"))}</button>`).join("")}</div>
-  ${sel.length?Object.keys(gc).sort().map(v=>`<h4 style="margin:12px 0 4px"><i class=i-globe></i> ${esc(v)}</h4>`+Object.keys(gc[v]).sort().map(c=>`<div class="sm" style="font-size:13px;color:var(--mut);margin:6px 0 2px"><i class=i-bookmark></i> ${esc(c||t("fUncat"))}</div>`+gc[v][c].sort((a,b)=>(b.date||0)-(a.date||0)).map(f=>`<div class="dtr" style="display:block;padding:8px 0;border-top:1px solid var(--line)"><div class="nm" style="font-weight:600;white-space:normal;word-break:break-all">${vd?"":`<input type="checkbox" data-fa="sel" data-id="${f.id}" ${S.fSel.has(f.id)?"checked":""} style="width:20px;height:20px;vertical-align:middle;margin-right:8px">`}${esc(f.name)}</div><div class="sb" style="font-size:12px;color:var(--mut)">${fSize(f.size||0)} · ${new Date(f.date||0).toLocaleDateString()}</div><div class="btnrow" style="margin-top:6px"><button class="btn" data-fa="dl" data-id="${f.id}">⬇ ${t("fDl")}</button><button class="btn" data-fa="ed" data-id="${f.id}"><i class=i-edit></i> ${t("fEd")}</button><button class="btn" data-fa="del" data-id="${f.id}"><i class=i-del></i> ${t("fDel")}</button></div></div>`).join("")).join("")).join(""):`<div class="empty"><i class=i-note></i><br>${t("fNone")}</div>`}</div>${(!vd&&S.fSel.size)?`<div class="btnrow" style="position:sticky;bottom:96px;margin-top:10px"><button class="btn pri big" data-fa="fq">📨 ${t("fQ")} (${S.fSel.size})</button></div>`:""}`;
+  ${sel.length?Object.keys(gc).sort().map(v=>`<h4 style="margin:12px 0 4px"><i class=i-globe></i> ${esc(v)}</h4>`+Object.keys(gc[v]).sort().map(c=>`<div class="sm" style="font-size:13px;color:var(--mut);margin:6px 0 2px"><i class=i-bookmark></i> ${esc(c||t("fUncat"))}</div>`+gc[v][c].sort((a,b)=>(b.date||0)-(a.date||0)).map(f=>`<div class="dtr" style="display:block;padding:8px 0;border-top:1px solid var(--line)"><div class="nm" style="font-weight:600;white-space:normal;word-break:break-all">${esc(f.name)}</div><div class="sb" style="font-size:12px;color:var(--mut)">${fSize(f.size||0)} · ${new Date(f.date||0).toLocaleDateString()}</div><div class="btnrow" style="margin-top:6px">${vd?"":`<button class="btn pri" data-fa="pf" data-id="${f.id}">🧾 ${t("fProd")} (${prodsOfFile(f).length})</button>`}<button class="btn" data-fa="dl" data-id="${f.id}">⬇ ${t("fDl")}</button><button class="btn" data-fa="ed" data-id="${f.id}"><i class=i-edit></i> ${t("fEd")}</button><button class="btn" data-fa="del" data-id="${f.id}"><i class=i-del></i> ${t("fDel")}</button></div>${(!vd&&S.fOpen===f.id)?fProdList(f):""}</div>`).join("")).join("")).join(""):`<div class="empty"><i class=i-note></i><br>${t("fNone")}</div>`}</div>${(!vd&&S.fSel.size)?`<div class="btnrow" style="position:sticky;bottom:96px;margin-top:10px"><button class="btn pri big" data-fa="fq">📨 ${t("fQ")} (${S.fSel.size} ${t("fItems")})</button></div>`:""}`;
 }
 const fMeta=f=>({id:f.id,vendor:f.vendor,cat:f.cat||"",name:f.name,size:f.size,type:f.type,date:f.date,n:f.n});
 async function fArchive(file,vendor,cat){
@@ -1441,9 +1441,16 @@ document.addEventListener("change",async e=>{
     if(!DB){toast(t("fNoDb"));return}
     const fl=[...e.target.files];e.target.value="";toast(t("fBusy"));for(const f of fl)await fArchive(f,vend,cat.trim());toast(t("fSaved"))}
 });
+const pName=p=>p.en||p.th||p.sku||"";
+function prodsOfFile(f){return P.filter(p=>p.imp&&p.vendor===f.vendor&&(p.file===f.name||(p.extra||[]).some(e=>e.src===f.name)||Object.values(p.hist||{}).some(h=>(h||[]).some(x=>String(x.src||"").startsWith(f.name+" ("))))).sort((a,b)=>(a.page||0)-(b.page||0))}
+function fProdList(f){
+  const a=prodsOfFile(f);
+  if(!a.length)return `<div class="sm" style="font-size:13px;color:var(--mut);margin-top:8px">${t("fNoProd")}</div>`;
+  return `<div style="margin-top:8px;border:1px solid var(--line);border-radius:12px;padding:6px 10px;background:var(--bg)">${a.map(p=>`<label style="display:flex;gap:10px;align-items:center;padding:7px 0;border-top:1px solid var(--line)"><input type="checkbox" data-fa="psel" data-id="${p.id}" ${S.fSel.has(p.id)?"checked":""} style="width:22px;height:22px;flex:none">${p.img?`<img src="${p.img}" style="width:42px;height:42px;object-fit:cover;border-radius:8px;flex:none">`:""}<span style="flex:1;min-width:0"><b style="word-break:break-word">${esc(pName(p))}</b><br><small style="color:var(--mut)">${esc(p.sku||"")}${p.page?" · p."+p.page:""}${p.fob!=null?" · "+(p.cur==="USD"?"$":"¥")+p.fob:""}</small></span></label>`).join("")}</div>`;
+}
 function fqOpen(){
-  const sel=S.files.filter(f=>S.fSel.has(f.id)),vs=[...new Set(sel.map(f=>f.vendor))];
-  $("#sheet").innerHTML=`<h2>📨 ${t("fQn")}</h2><div class="sm" style="color:var(--mut);font-size:13px;margin-bottom:6px">${vs.map(v=>`<b>${esc(v)}</b> · ${sel.filter(f=>f.vendor===v).length} ${t("nvF")}`).join("<br>")}</div>
+  const sel=P.filter(p=>S.fSel.has(p.id)),vs=[...new Set(sel.map(p=>p.vendor))];
+  $("#sheet").innerHTML=`<h2>📨 ${t("fQn")}</h2><div class="sm" style="color:var(--mut);font-size:13px;margin-bottom:6px">${vs.map(v=>`<b>${esc(v)}</b> · ${sel.filter(p=>p.vendor===v).length} ${t("fItems")}`).join("<br>")}</div>
   <label class="f">${t("fQt")}<input id="fqT" value="${esc(t("fQdef"))}"></label>
   <label class="f">${t("fQd")}<input id="fqD" placeholder="10 Dec"></label>
   <label class="f">${t("fQm")}<input id="fqN"></label>
@@ -1451,18 +1458,18 @@ function fqOpen(){
   $("#bg").classList.add("show");
 }
 function fqSend(){
-  const sel=S.files.filter(f=>S.fSel.has(f.id)),title=(document.getElementById("fqT").value||"").trim()||t("fQdef"),due=(document.getElementById("fqD").value||"").trim()||"—",note=(document.getElementById("fqN").value||"").trim();
-  const vs=[...new Set(sel.map(f=>f.vendor))];let first=null;
-  vs.forEach((v,i)=>{const fl=sel.filter(f=>f.vendor===v),c0=(fl.find(f=>f.cat)||{}).cat||"";
-    const ck=c0?(Object.keys(T.th.cats).find(k=>["th","zh","en"].some(l=>T[l].cats[k]&&T[l].cats[k].toLowerCase()===c0.toLowerCase()))||ensureCat(c0)):"general";
-    const r={id:Date.now()+i,vendor:v,title,cat:ck,due,status:"open",rows:[{by:"hp",fob:null,cur:"CNY",moq:null,mc:false,mm:false,note,date:fmtD()}],files:fl.map(f=>({id:f.id,name:f.name,size:f.size}))};
+  const sel=P.filter(p=>S.fSel.has(p.id)),title=(document.getElementById("fqT").value||"").trim()||t("fQdef"),due=(document.getElementById("fqD").value||"").trim()||"—",note=(document.getElementById("fqN").value||"").trim();
+  const vs=[...new Set(sel.map(p=>p.vendor))];let first=null;
+  vs.forEach((v,i)=>{const pl=sel.filter(p=>p.vendor===v),c0=(pl.find(p=>p.cat)||{}).cat||"";
+    const r={id:Date.now()+i,vendor:v,title,cat:c0||"general",due,status:"open",rows:[{by:"hp",fob:null,cur:"CNY",moq:null,mc:false,mm:false,note,date:fmtD()}],items:pl.map(p=>({pid:p.id,name:pName(p),sku:p.sku||"",page:p.page||null,fob:p.fob==null?null:p.fob,cur:p.cur||"CNY",file:p.file||""}))};
     S.requests.unshift(r);dbReq(r);if(!first)first=r});
   S.fSel.clear();S.exp=S.exp||{};if(first)S.exp["r"+first.id]=true;
   closeSheet();toast(t("fQok"));S.tab="req";render();scrollTo(0,0);
 }
 document.addEventListener("click",async e=>{
   const b=e.target.closest("[data-fa]");if(!b)return;const a=b.dataset.fa,f=S.files.find(x=>x.id===b.dataset.id);
-  if(a==="sel"){if(b.checked)S.fSel.add(b.dataset.id);else S.fSel.delete(b.dataset.id);render();return}
+  if(a==="psel"){const id=+b.dataset.id;if(b.checked)S.fSel.add(id);else S.fSel.delete(id);render();return}
+  if(a==="pf"){S.fOpen=S.fOpen===b.dataset.id?null:b.dataset.id;render();return}
   if(a==="fq"){fqOpen();return}
   if(a==="fqsend"){fqSend();return}
   if(a==="pick"){document.getElementById("fIn").click()}
